@@ -1,40 +1,21 @@
-import { createMockOrganization } from './mock-state.js';
+import { brand, icon } from '../../components/ui.js';
+import { sections as sectionCatalog } from './sections.js';
 
-export function mountHomePage(root, { data } = {}) {
-    const draft = { name: '', description: '' };
-    const icons = {
-        clients: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`,
-        orders: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 14l2 2 4-4"></path></svg>`,
-        warehouse: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>`,
-        tasks: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>`
-    };
-
-    const sections = [
-        { id: 'clients', title: 'Клиенты', desc: 'Храните контакты и информацию о клиентах.', icon: icons.clients, selected: true },
-        { id: 'orders', title: 'Заказы', desc: 'Отслеживайте заказы и их выполнение.', icon: icons.orders, selected: true },
-        { id: 'warehouse', title: 'Склад', desc: 'Учитывайте товары и контролируйте остатки.', icon: icons.warehouse, selected: false },
-        { id: 'tasks', title: 'Задачи', desc: 'Планируйте работу и отслеживайте выполнение.', icon: icons.tasks, selected: true }
-    ];
+export function mountHomePage(root, { data, createOrganization, onCreated, onBack } = {}) {
+    const draft = { name: '', description: '', logo: null };
+    const controller = new AbortController();
+    const sections = Object.entries(sectionCatalog).map(([id, section]) => ({
+        ...section, id, icon: icon(id), selected: id !== 'warehouse',
+    }));
 
     for (const section of sections) {
         const supplied = data?.sections?.find(item => (item.key ?? item.id) === section.id);
         if (typeof supplied?.selected === 'boolean') section.selected = supplied.selected;
     }
-    let created = false;
-
-    const renderLogo = () => `
-        <div class="base-logo-header">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2L3 7V17L12 22V12V2Z" fill="#E5E7EB" stroke="#111827" stroke-width="1.5" stroke-linejoin="round"/>
-                <path d="M12 2L21 7V17L12 22V12V2Z" fill="#111827" stroke="#111827" stroke-width="1.5" stroke-linejoin="round"/>
-                <path d="M3 7L12 12L21 7L12 2L3 7Z" fill="#FFFFFF" stroke="#111827" stroke-width="1.5" stroke-linejoin="round"/>
-            </svg>
-            <span class="base-logo-text">BaseDesk</span>
-        </div>
-    `;
+    let pending = false;
 
     const renderSteps = (activeStep) => `
-        ${renderLogo()}
+        <div class="base-logo-header">${brand}</div>
         <header class="base-steps">
             <!-- Для первого шага: если activeStep > 1, добавляем класс --completed -->
             <div class="base-step ${activeStep >= 1 ? 'base-step--active' : ''} ${activeStep > 1 ? 'base-step--completed' : ''}">
@@ -74,25 +55,23 @@ export function mountHomePage(root, { data } = {}) {
                         <label for="organization-description">Описание организации (необязательно)</label>
                         <div class="base-input-wrapper base-textarea-wrapper">
                             <svg class="base-input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-                            <textarea id="organization-description" name="organizationDescription" placeholder="Кратко расскажите о вашей деятельности" class="base-textarea"></textarea>
+                            <textarea id="organization-description" name="organizationDescription" maxlength="1000" placeholder="Кратко расскажите о вашей деятельности" class="base-textarea"></textarea>
                         </div>
                     </div>
 
                     <div class="base-form-group">
                         <label>Логотип организации (необязательно)</label>
                         <div class="base-upload-row">
-                            <div class="base-upload-box">
-                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                            </div>
-                            <button class="btn-upload" type="button" disabled title="Загрузка логотипа пока не реализована">
-                                Загрузить логотип
-                            </button>
+                            <input id="organization-logo" class="bd-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Загрузить логотип">
+                            <button type="button" class="bd-button" id="remove-logo" hidden>Убрать</button>
                         </div>
+                        <span class="base-hint" id="logo-status" role="status"></span>
+
                     </div>
                 </form>
 
                 <div class="base-actions">
-                    <button class="btn btn--secondary" type="button" disabled>Назад</button>
+                    <button class="btn btn--secondary" type="button" id="back-to-login" ${onBack ? '' : 'disabled'}>Назад</button>
                     <button class="btn btn--primary" id="btn-next" type="submit" form="organization-form">Продолжить</button>
                 </div>
             </div>
@@ -101,6 +80,48 @@ export function mountHomePage(root, { data } = {}) {
         const nameInput = root.querySelector('#organization-name');
         const descriptionInput = root.querySelector('#organization-description');
         const error = root.querySelector('#organization-name-error');
+        const fileInput = root.querySelector('#organization-logo');
+        const logoStatus = root.querySelector('#logo-status');
+        const removeLogo = root.querySelector('#remove-logo');
+        const next = root.querySelector('#btn-next');
+        let reading = false;
+        function updateLogo() {
+            removeLogo.hidden = !draft.logo;
+            logoStatus.textContent = draft.logo ? 'Логотип выбран.' : '';
+        }
+        updateLogo();
+        removeLogo.onclick = () => {
+            draft.logo = null;
+            fileInput.value = '';
+            updateLogo();
+        };
+        fileInput.onchange = () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 262144 || file.size === 0) {
+                logoStatus.textContent = 'Выберите PNG, JPEG или WebP размером до 256 КБ.';
+                fileInput.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reading = true;
+            fileInput.disabled = removeLogo.disabled = next.disabled = true;
+            reader.onload = () => {
+                draft.logo = reader.result;
+                updateLogo();
+            };
+            reader.onerror = () => {
+                logoStatus.textContent = 'Не удалось прочитать файл.';
+                fileInput.value = '';
+            };
+            reader.onloadend = () => {
+                reading = false;
+                fileInput.disabled = removeLogo.disabled = next.disabled = false;
+            };
+            reader.readAsDataURL(file);
+        };
+        root.querySelector('#back-to-login').onclick = () => onBack?.();
+
         nameInput.value = draft.name;
         descriptionInput.value = draft.description;
 
@@ -115,6 +136,7 @@ export function mountHomePage(root, { data } = {}) {
         });
         root.querySelector('#organization-form').addEventListener('submit', (event) => {
             event.preventDefault();
+            if (reading) return;
             const name = nameInput.value.trim();
             if (!name || name.length > 120) {
                 error.textContent = !name ? 'Введите название организации.' : 'Название должно содержать не более 120 символов.';
@@ -143,7 +165,7 @@ export function mountHomePage(root, { data } = {}) {
                 <div class="base-cards">
                     ${sections.map(sec => `
                         <label class="base-card ${sec.selected ? 'base-card--selected' : ''}">
-                            <input type="checkbox" data-section="${sec.id}" ${sec.selected ? 'checked' : ''}>
+                            <input type="checkbox" data-section="${sec.id}" aria-label="${sec.title}" ${sec.selected ? 'checked' : ''}>
                             <div class="base-card__icon-wrapper">
                                 <div class="base-card__icon">${sec.icon}</div>
                             </div>
@@ -172,21 +194,39 @@ export function mountHomePage(root, { data } = {}) {
             });
         });
 
-        root.querySelector('#btn-create').addEventListener('click', () => {
-            if (created) return;
-            const result = createMockOrganization({
-                name: draft.name,
-                description: draft.description,
-                sectionKeys: sections.filter(section => section.selected).map(section => section.id),
-            });
-            created = true;
-            root.querySelector('#btn-create').disabled = true;
-            root.querySelector('#btn-back').disabled = true;
-            root.querySelectorAll('.base-card input').forEach(input => { input.disabled = true; });
-            const message = root.querySelector('#creation-result');
-            message.textContent = 'Организация «' + result.organization.name + '» создана. Выбранные разделы: ' + (result.sections.map(section => section.title).join(', ') || 'нет') + '.';
-            message.hidden = false;
-            root.dispatchEvent(new CustomEvent('organization-created', { bubbles: true, detail: result }));
+        const create = root.querySelector('#btn-create');
+        const controls = [...root.querySelectorAll('#btn-create, #btn-back, .base-card input')];
+        const message = root.querySelector('#creation-result');
+        create.addEventListener('click', async () => {
+            if (pending || !createOrganization) return;
+            pending = true;
+            controls.forEach(control => { control.disabled = true; });
+            create.textContent = 'Создаём…';
+            message.hidden = true;
+            message.classList.remove('base-error');
+            try {
+                const result = await createOrganization({
+                    name: draft.name,
+                    description: draft.description,
+                    logo: draft.logo,
+                    sectionKeys: sections.filter(section => section.selected).map(section => section.id),
+                }, controller.signal);
+                if (controller.signal.aborted) return;
+                if (onCreated) onCreated(result);
+                else {
+                    message.textContent = 'Организация «' + result.organization.name + '» создана.';
+                    message.hidden = false;
+                }
+            } catch (error) {
+                if (controller.signal.aborted) return;
+                message.textContent = error.message;
+                message.classList.add('base-error');
+                message.hidden = false;
+            } finally {
+                pending = false;
+                controls.forEach(control => { control.disabled = false; });
+                create.textContent = 'Создать организацию';
+            }
         });
 
         root.querySelector('#btn-back').addEventListener('click', () => {
@@ -198,6 +238,7 @@ export function mountHomePage(root, { data } = {}) {
     renderStep1();
 
     return () => {
-        root.innerHTML = '';
+        controller.abort();
+        root.replaceChildren();
     };
 }
