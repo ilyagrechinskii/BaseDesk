@@ -43,7 +43,7 @@ public sealed class OrganizationsController(BaseDeskDb db) : WorkspaceController
 
     private async Task<IActionResult> ReadOrganization(IQueryable<Organization> query, CancellationToken ct)
     {
-        var org = await query.AsNoTracking().Include(item => item.Workspaces)
+        var org = await query.AsNoTracking().AsSingleQuery().Include(item => item.Workspaces)
             .ThenInclude(item => item.Sections).SingleOrDefaultAsync(ct);
         var workspace = org?.Workspaces.SingleOrDefault();
         return org is null || workspace is null ? NotFound() : Ok(ContextDto(org, workspace));

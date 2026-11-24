@@ -68,7 +68,7 @@ public sealed class ClientsController(BaseDeskDb db) : WorkspaceControllerBase(d
         client.Email = Optional(input.Email);
         client.Phone = Optional(input.Phone);
         client.Notes = Optional(input.Notes);
-        client.UpdatedAt = DateTimeOffset.UtcNow;
+        client.UpdatedAt = RecordClock.UtcNow;
     }
 
     private static object ToDto(Client item) =>

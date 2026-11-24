@@ -19,6 +19,6 @@ public sealed class Client
     [MaxLength(2000)]
     public string? Notes { get; set; }
 
-    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
-    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; init; } = RecordClock.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = RecordClock.UtcNow;
 }

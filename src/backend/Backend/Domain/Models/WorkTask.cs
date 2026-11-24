@@ -24,6 +24,6 @@ public sealed class WorkTask
     public string? Assignee { get; set; }
 
     public DateOnly? DueDate { get; set; }
-    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
-    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; init; } = RecordClock.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = RecordClock.UtcNow;
 }

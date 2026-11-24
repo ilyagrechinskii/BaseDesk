@@ -79,7 +79,7 @@ public sealed class TasksController(BaseDeskDb db) : WorkspaceControllerBase(db)
         task.DueDate = input.DueDate;
         task.Priority = input.Priority;
         task.Assignee = Optional(input.Assignee);
-        task.UpdatedAt = DateTimeOffset.UtcNow;
+        task.UpdatedAt = RecordClock.UtcNow;
     }
 
     public sealed class TaskInput
