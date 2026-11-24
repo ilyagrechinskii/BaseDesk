@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: basedesk
+      POSTGRES_PASSWORD: ${BASEDESK_DB_PASSWORD:?Set BASEDESK_DB_PASSWORD}
+      POSTGRES_DB: basedesk
+    ports:
+      - "127.0.0.1:${BASEDESK_DB_PORT:-5432}:5432"
+    volumes:
+      - basedesk-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "basedesk", "-d", "basedesk"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  basedesk-pgdata:
