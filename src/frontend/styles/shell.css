@@ -1,0 +1,56 @@
+.bd-login, .bd-onboarding {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 34px;
+  padding: 32px 16px;
+  background: var(--bd-background);
+}
+.bd-login__card {
+  width: min(100%, 490px);
+  padding: 36px 34px;
+  box-shadow: var(--bd-shadow);
+}
+.bd-login__card header { text-align: center; margin-bottom: 28px; }
+.bd-login__card header h1 { margin: 18px 0 7px; }
+.bd-login__form { display: grid; gap: var(--bd-space-4); }
+.bd-login__form .bd-button--primary { margin-top: 6px; }
+.bd-login__form input { min-height: 48px; }
+.bd-login__caption { color: var(--bd-text-muted); font-size: var(--bd-font-small); text-align: center; }
+.bd-onboarding > main { width: 100%; }
+.bd-shell { display: grid; grid-template-columns: 202px minmax(0, 1fr); min-height: 100vh; }
+.bd-shell__main { padding: 24px; min-width: 0; }
+.bd-sidebar { background: var(--bd-sidebar); border-right: 1px solid var(--bd-border); padding: 16px 12px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; height: 100vh; overflow: auto; }
+.bd-sidebar .bd-brand { padding: 8px; font-size: 18px; }
+.bd-sidebar .bd-brand svg { width: 28px; height: 28px; }
+.bd-sidebar nav { display: grid; gap: 4px; }
+.bd-sidebar a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px; color: var(--bd-text); border-radius: var(--bd-radius-sm); text-decoration: none; font-weight: 700; }
+.bd-sidebar a:hover, .bd-sidebar a[aria-current=page] { color: var(--bd-primary-text); background: var(--bd-primary-soft); }
+.bd-sidebar__footer { margin-top: auto; display: grid; gap: var(--bd-space-3); }
+.bd-account { display: flex; align-items: center; gap: 8px; padding: 10px; min-width: 0; }
+.bd-account img, .bd-account__initial { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--bd-radius-sm); object-fit: contain; background: var(--bd-heading); color: white; font-weight: 700; flex: none; }
+.bd-account div { min-width: 0; }
+.bd-account span, .bd-account small, .bd-account strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-account .bd-account__initial { display: grid; }
+.bd-home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--bd-space-4); }
+.bd-home-card { display: grid; min-height: 175px; gap: var(--bd-space-2); padding: 22px; color: var(--bd-text); text-decoration: none; }
+.bd-home-card:hover { border-color: var(--bd-primary); box-shadow: var(--bd-shadow); }
+.bd-home-card__top { display: flex; justify-content: space-between; align-items: center; }
+.bd-home-card__icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--bd-radius); color: var(--bd-primary-text); background: var(--bd-primary-soft); }
+.bd-home-card__icon .bd-icon { width: 28px; height: 28px; }
+.bd-home-card[data-key=orders] .bd-home-card__icon { background: var(--bd-ai-soft); color: var(--bd-ai); }
+.bd-home-card[data-key=warehouse] .bd-home-card__icon { background: var(--bd-success-soft); color: var(--bd-success-text); }
+.bd-home-card[data-key=tasks] .bd-home-card__icon { background: var(--bd-warning-soft); color: var(--bd-warning-text); }
+.bd-home-card__count { color: var(--bd-text-muted); font-size: var(--bd-font-small); margin-top: 6px; }
+.bd-mock-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--bd-space-3); }
+.bd-mock-board section { display: grid; align-content: start; gap: var(--bd-space-3); padding: var(--bd-space-4); }
+.bd-order-lines { display: grid; gap: var(--bd-space-3); }
+.bd-order-line { display: grid; grid-template-columns: minmax(100px, 2fr) minmax(70px, 1fr) minmax(70px, 1fr) auto; gap: var(--bd-space-2); align-items: end; }
+.bd-order-line-footer { display: flex; justify-content: space-between; align-items: center; gap: var(--bd-space-2); flex-wrap: wrap; }
+@media (max-width: 740px) {
+  .bd-shell { grid-template-columns: 144px minmax(0, 1fr); }
+  .bd-shell__main { padding: 14px; }
+  .bd-home-grid { grid-template-columns: minmax(0, 1fr); }
+  .bd-mock-board { grid-template-columns: minmax(0, 1fr); }
+}
