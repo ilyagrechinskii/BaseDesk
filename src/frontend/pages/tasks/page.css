@@ -889,3 +889,7 @@
 .tasks-page__checkbox:checked { background: var(--tasks-primary); box-shadow: inset 0 0 0 3px white; }
 .tasks-page__checkbox:indeterminate { background: var(--tasks-primary-soft); border-color: var(--tasks-primary); box-shadow: inset 0 -5px white, inset 0 5px white; }
 .tasks-page__search svg { width: 13px; height: 13px; }
+.bd-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.bd-calendar > span { padding: 8px; text-align: center; color: var(--bd-text-muted); }
+.bd-calendar__cell { min-height: 76px; padding: 6px; border-top: 1px solid var(--bd-border); border-right: 1px solid var(--bd-border); }
+.bd-calendar__cell .bd-button { display: block; width: 100%; min-height: 28px; overflow: hidden; text-overflow: ellipsis; padding: 3px; margin-top: 3px; font-size: var(--bd-font-small); }
