@@ -151,11 +151,18 @@ export function mountFinances(root, { records, onBack } = {}) {
   const menu = find('menu');
   const toast = find('toast');
 
-  monthSelect.innerHTML = [
-    `<option value="">Все месяцы</option>`,
-    ...months.map(key => `<option value="${esc(key)}">${esc(monthLabel(key))}</option>`),
-  ].join('');
-  monthSelect.value = month;
+  function refreshMonthOptions() {
+    const keys = availableMonths(operations);
+    if (month && !keys.includes(month)) keys.push(month);
+    keys.sort().reverse();
+    monthSelect.innerHTML = [
+      `<option value="">Все месяцы</option>`,
+      ...keys.map(key => `<option value="${esc(key)}">${esc(monthLabel(key))}</option>`),
+    ].join('');
+    monthSelect.value = month;
+  }
+
+  refreshMonthOptions();
 
   function periodOperations() {
     return operations.filter(item => !month || monthKey(item.date) === month);
@@ -260,6 +267,7 @@ export function mountFinances(root, { records, onBack } = {}) {
 
   function renderAll() {
     closeMenu(false);
+    refreshMonthOptions();
     renderFilters();
     renderMetrics();
     renderRows();
