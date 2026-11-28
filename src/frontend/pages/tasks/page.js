@@ -265,9 +265,20 @@ const TEMPLATE = `
 
     <dialog class="tasks-page__dialog tasks-page__dialog--confirm" data-role="confirm-dialog" aria-labelledby="tasks-confirm-title">
       <div class="tasks-page__dialog-header">
-        <h2 class="tasks-page__dialog-title" id="tasks-confirm-title">Удалить задачу?</h2>
+        <h2 class="tasks-page__dialog-title" id="tasks-confirm-title">Удаление записи</h2>
+        <button class="tasks-page__icon-button" type="button" data-role="confirm-close" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
       </div>
-      <p class="tasks-page__confirm-text" data-role="confirm-text"></p>
+      <div class="tasks-page__confirm-body">
+        <span class="tasks-page__confirm-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+        </span>
+        <div>
+          <h3 class="tasks-page__confirm-title">Удалить задачу?</h3>
+          <p class="tasks-page__confirm-text" data-role="confirm-text"></p>
+        </div>
+      </div>
       <div class="tasks-page__dialog-footer">
         <button class="tasks-page__button" type="button" data-role="confirm-cancel">Отмена</button>
         <button class="tasks-page__button tasks-page__button--danger" type="button" data-role="confirm-delete">Удалить</button>
@@ -1088,6 +1099,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
   }
 
   listen(root.querySelector('[data-role="confirm-cancel"]'), 'click', () => dialogs.confirm.close());
+  listen(root.querySelector('[data-role="confirm-close"]'), 'click', () => dialogs.confirm.close());
   listen(root.querySelector('[data-role="confirm-delete"]'), 'click', () => {
     const taskId = state.confirmTaskId;
     mutate(dialogs.confirm, deleteError, async () => {

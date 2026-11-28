@@ -928,3 +928,19 @@
 .tasks-page__dot--todo { background: #3b82f6; }
 .tasks-page__dot--inProgress { background: #f59e0b; }
 .tasks-page__dot--done { background: #22a06b; }
+
+/* Окно подтверждения удаления */
+.tasks-page__confirm-body { display: flex; align-items: flex-start; gap: 14px; padding: 20px; }
+.tasks-page__confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bd-danger-soft);
+  color: var(--bd-danger-text);
+}
+.tasks-page__confirm-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tasks-page__confirm-title { margin: 0 0 4px; font-size: 16px; }
+.tasks-page__confirm-text { margin: 0; padding: 0; font-size: 13px; color: var(--bd-text-muted); }
