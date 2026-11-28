@@ -118,3 +118,80 @@ input[type=checkbox] { accent-color: var(--bd-primary); width: 16px; height: 16p
 .bd-warehouse__name { background: none; color: var(--bd-heading); font-weight: 700; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .bd-warehouse td { padding-block: 7px; }
 .bd-warehouse td [data-more] { min-height: 34px; min-width: 34px; }
+
+/* --- Общие состояния диалогов --- */
+.bd-dialog__danger { display: flex; align-items: flex-start; gap: 14px; }
+.bd-dialog__danger-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bd-danger-soft);
+  color: var(--bd-danger-text);
+}
+.bd-dialog__danger-icon .bd-icon { width: 22px; height: 22px; stroke-width: 1.9; }
+.bd-dialog__danger-text { min-width: 0; }
+.bd-dialog__danger-text h3 { margin: 0 0 4px; font-size: 16px; }
+.bd-dialog__danger-text p { font-size: 13px; }
+
+.bd-field-error { color: var(--bd-danger-text); font-size: 12px; font-weight: 600; }
+.bd-required { color: var(--bd-danger); font-weight: 700; }
+.bd-input[aria-invalid="true"]:focus-visible { outline-color: var(--bd-danger); }
+
+.bd-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(255 255 255 / 45%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: bd-spin 0.7s linear infinite;
+  flex: none;
+}
+
+@keyframes bd-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-spinner { animation-duration: 2s; }
+}
+
+/* Глобальное уведомление об успехе */
+.bd-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 380px;
+  padding: 12px 16px;
+  border: 1px solid #bfe6cd;
+  border-radius: 10px;
+  background: #f3fcf6;
+  color: #177a44;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--bd-shadow);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.bd-toast[data-tone="danger"] { border-color: #f3c2ca; background: #fff4f5; color: var(--bd-danger-text); }
+.bd-toast__mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: #22a06b;
+  color: #fff;
+  font-size: 12px;
+}
+.bd-toast__mark::before { content: "✓"; }
+.bd-toast[data-tone="danger"] .bd-toast__mark { background: var(--bd-danger); }
+.bd-toast[data-tone="danger"] .bd-toast__mark::before { content: "!"; }
+.bd-toast--show { opacity: 1; transform: translateY(0); }

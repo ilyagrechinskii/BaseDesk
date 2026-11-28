@@ -37,9 +37,9 @@ function orderTotal(lines) {
 
 function orderLine(line) {
   return `<div class="bd-order-line" data-order-line>
-    <label class="bd-field">Товар или услуга${input('lineTitle', line.title, 'required maxlength="160"')}</label>
-    <label class="bd-field">Количество${input('quantity', line.quantity, 'type="number" required min="1" max="1000000" step="1"')}</label>
-    <label class="bd-field">Цена, ₽${input('price', line.price, 'type="number" required min="0" max="999999999" step="0.01"')}</label>
+    <label class="bd-field">Товар или услуга${input('lineTitle', line.title, 'maxlength="160" placeholder="Например, Разработка сайта"')}</label>
+    <label class="bd-field">Количество${input('quantity', line.quantity, 'type="number" min="1" max="1000000" step="1"')}</label>
+    <label class="bd-field">Цена, ₽${input('price', line.price, 'type="number" min="0" max="999999999" step="0.01"')}</label>
     <button class="bd-button bd-button--icon" type="button" data-remove-line aria-label="Убрать позицию">${icon('close')}</button>
   </div>`;
 }
@@ -80,12 +80,13 @@ const order = {
   description: 'Состав заказов, оплата и выполнение.',
   item: 'заказ',
   createTitle: 'Новый заказ',
+  submitLabel: 'Создать заказ',
   fields: ['Заказ', 'Клиент', 'Позиция', 'Сумма', 'Статус', 'Оплата'],
   values: item => ['№' + item.number, item.client, orderLines(item).map(line => line.title).join(', '), currency.format(orderTotal(orderLines(item))), orderStatus[item.status], paymentStatus[item.payment]],
   form: item => `
     <div class="bd-field-row">
-      <label class="bd-field">Номер заказа${input('number', item.number, 'required maxlength="32"')}</label>
-      <label class="bd-field">Клиент${input('client', item.client, 'required maxlength="160"')}</label>
+      <label class="bd-field"><span>Номер заказа <b class="bd-required">*</b></span>${input('number', item.number, 'required maxlength="32" placeholder="Например, 1042"')}</label>
+      <label class="bd-field"><span>Клиент <b class="bd-required">*</b></span>${input('client', item.client, 'required maxlength="160" placeholder="Например, ООО Ромашка"')}</label>
     </div>
     <div class="bd-order-lines" data-lines>${orderLines(item).map(orderLine).join('')}</div>
     <div class="bd-order-line-footer">
@@ -142,8 +143,23 @@ function mountMockList(root, { records }, config) {
   function edit(item) {
     const dialog = showDialog(page, {
       title: item ? 'Редактировать ' + config.item : config.createTitle,
-      content: config.form(item ?? {}) + `<label class="bd-field">Комментарий<textarea class="bd-input" name="notes" maxlength="2000">${esc(item?.notes)}</textarea></label>`,
-      submitLabel: item ? 'Сохранить изменения' : 'Добавить',
+      content: config.form(item ?? {}) + `<label class="bd-field">Комментарий<textarea class="bd-input" name="notes" maxlength="2000" placeholder="Дополнительная информация…">${esc(item?.notes)}</textarea></label>`,
+      submitLabel: item ? 'Сохранить изменения' : (config.submitLabel ?? 'Добавить'),
+      successMessage: 'Успешно сохранено.',
+      validate(values) {
+        const errors = {};
+        if (config.required.includes('number') && !String(values.get('number') ?? '').trim()) {
+          errors.number = 'Укажите номер заказа.';
+        }
+        if (config.required.includes('client') && !String(values.get('client') ?? '').trim()) {
+          errors.client = 'Укажите клиента.';
+        }
+        const titles = values.getAll('lineTitle');
+        if (titles.some(value => !String(value ?? '').trim())) {
+          errors.lineTitle = 'Укажите название каждой позиции.';
+        }
+        return errors;
+      },
       onSubmit(data) {
         const entry = config.read ? config.read(data)
           : Object.fromEntries([...data].map(([key, value]) => [key, config.numeric.includes(key) ? Number(value) : value.trim()]));
@@ -158,10 +174,12 @@ function mountMockList(root, { records }, config) {
 
   function remove(item) {
     showDialog(page, {
-      title: 'Удалить запись?',
-      content: `<p>Запись «${esc(item.title)}» будет удалена.</p>`,
+      title: 'Удаление записи',
+      danger: true,
+      content: `<h3>Удалить запись?</h3><p class="bd-muted">Запись «${esc(item.title)}» будет удалена. Это действие нельзя отменить.</p>`,
       submitLabel: 'Удалить',
       submitClass: 'bd-button--danger',
+      successMessage: 'Запись удалена.',
       onSubmit() { records.delete(item.id); return render; },
     });
   }

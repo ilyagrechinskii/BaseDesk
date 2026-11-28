@@ -1,4 +1,4 @@
-import { escapeHtml as esc } from '../../components/ui.js';
+import { escapeHtml as esc, showToast } from '../../components/ui.js';
 // Экран «Задачи»: табличное представление и Kanban на общем mock-массиве задач.
 // Импорт модуля ничего не монтирует: страницу запускает preview.js или оболочка приложения.
 
@@ -182,7 +182,7 @@ const TEMPLATE = `
         </div>
         <div class="tasks-page__form-body">
           <label class="tasks-page__field">
-            <span class="tasks-page__field-label">Название</span>
+            <span class="tasks-page__field-label">Название задачи <span class="tasks-page__required">*</span></span>
             <input class="tasks-page__input" type="text" maxlength="200" required data-role="field-title">
           </label>
           <p class="tasks-page__field-error" data-role="title-error" hidden>Укажите название задачи.</p>
@@ -193,27 +193,26 @@ const TEMPLATE = `
           </label>
 
           <div class="tasks-page__field-row">
-            <label class="tasks-page__field">
+            <div class="tasks-page__field">
               <span class="tasks-page__field-label">Приоритет</span>
-              <select class="tasks-page__select" data-role="field-priority">
-                <option value="">Не указан</option>
-                <option value="low">Низкий</option>
-                <option value="medium">Средний</option>
-                <option value="high">Высокий</option>
-              </select>
-            </label>
-            <label class="tasks-page__field">
+              <div class="tasks-page__segmented" data-role="field-priority" role="radiogroup" aria-label="Приоритет">
+                <label class="tasks-page__segment"><input type="radio" name="priority" value="low"><span><i class="tasks-page__dot tasks-page__dot--low"></i>Низкий</span></label>
+                <label class="tasks-page__segment"><input type="radio" name="priority" value="medium" checked><span><i class="tasks-page__dot tasks-page__dot--medium"></i>Средний</span></label>
+                <label class="tasks-page__segment"><input type="radio" name="priority" value="high"><span><i class="tasks-page__dot tasks-page__dot--high"></i>Высокий</span></label>
+              </div>
+            </div>
+            <div class="tasks-page__field">
               <span class="tasks-page__field-label">Статус</span>
-              <select class="tasks-page__select" data-role="field-status">
-                <option value="todo">К выполнению</option>
-                <option value="inProgress">В работе</option>
-                <option value="done">Выполнено</option>
-              </select>
-            </label>
+              <div class="tasks-page__segmented" data-role="field-status" role="radiogroup" aria-label="Статус">
+                <label class="tasks-page__segment"><input type="radio" name="status" value="todo" checked><span><i class="tasks-page__dot tasks-page__dot--todo"></i>К выполнению</span></label>
+                <label class="tasks-page__segment"><input type="radio" name="status" value="inProgress"><span><i class="tasks-page__dot tasks-page__dot--inProgress"></i>В работе</span></label>
+                <label class="tasks-page__segment"><input type="radio" name="status" value="done"><span><i class="tasks-page__dot tasks-page__dot--done"></i>Выполнено</span></label>
+              </div>
+            </div>
           </div>
 
           <label class="tasks-page__field">
-            <span class="tasks-page__field-label">Срок</span>
+            <span class="tasks-page__field-label">Срок выполнения</span>
             <input class="tasks-page__input" type="date" data-role="field-due-date">
           </label>
 
@@ -350,7 +349,17 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     status: root.querySelector('[data-role="field-status"]'),
     dueDate: root.querySelector('[data-role="field-due-date"]'),
     description: root.querySelector('[data-role="field-description"]'),
+    submit: root.querySelector('[data-role="form-submit"]'),
   };
+
+  function setChoice(container, name, value) {
+    const input = container?.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (input) input.checked = true;
+  }
+
+  function getChoice(container, name) {
+    return container?.querySelector(`input[name="${name}"]:checked`)?.value ?? '';
+  }
 
   const viewFields = {
     title: root.querySelector('[data-role="view-title"]'),
@@ -771,7 +780,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     const addButton = event.target.closest('[data-role="column-add"]');
     if (addButton) {
       openFormDialog('add');
-      formFields.status.value = addButton.dataset.status;
+      setChoice(formFields.status, 'status', addButton.dataset.status);
       return;
     }
   });
@@ -978,10 +987,11 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     state.formTaskId = taskId;
 
     formFields.title.textContent = mode === 'edit' ? 'Редактировать задачу' : 'Новая задача';
+    formFields.submit.textContent = mode === 'edit' ? 'Сохранить изменения' : 'Создать задачу';
     formFields.titleInput.value = task?.title ?? '';
     formFields.assignee.value = task?.assignee ?? '';
-    formFields.priority.value = task?.priority ?? 'medium';
-    formFields.status.value = task?.status ?? 'todo';
+    setChoice(formFields.priority, 'priority', task?.priority ?? 'medium');
+    setChoice(formFields.status, 'status', task?.status ?? 'todo');
     formFields.dueDate.value = task?.dueDate ?? '';
     formFields.description.value = task?.description ?? '';
     formFields.titleError.hidden = true;
@@ -1005,8 +1015,8 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     const payload = {
       title,
       assignee: formFields.assignee.value.trim() || null,
-      priority: formFields.priority.value || 'medium',
-      status: formFields.status.value,
+      priority: getChoice(formFields.priority, 'priority') || 'medium',
+      status: getChoice(formFields.status, 'status') || 'todo',
       dueDate: formFields.dueDate.value || null,
       description: formFields.description.value.trim() || null,
     };
@@ -1022,6 +1032,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
       if (existing) Object.assign(existing, task);
       else state.tasks.push(task);
       dialogs.form.close();
+      showToast('Успешно сохранено.');
       emit(existing ? 'edit' : 'add', { taskId: task.id });
       render();
       restoreFocusIfLost();
@@ -1083,6 +1094,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
       if (records) await records.delete(taskId, requests.signal);
       if (requests.signal.aborted) return;
       dialogs.confirm.close();
+      showToast('Задача удалена.');
       state.tasks = state.tasks.filter(item => item.id !== taskId);
       state.selectedIds.delete(taskId);
       emit('delete', { taskId });

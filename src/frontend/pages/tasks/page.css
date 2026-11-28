@@ -893,3 +893,38 @@
 .bd-calendar > span { padding: 8px; text-align: center; color: var(--bd-text-muted); }
 .bd-calendar__cell { min-height: 76px; padding: 6px; border-top: 1px solid var(--bd-border); border-right: 1px solid var(--bd-border); }
 .bd-calendar__cell .bd-button { display: block; width: 100%; min-height: 28px; overflow: hidden; text-overflow: ellipsis; padding: 3px; margin-top: 3px; font-size: var(--bd-font-small); }
+
+.tasks-page__required { color: var(--bd-danger); font-weight: 700; }
+
+
+/* Сегментированные переключатели приоритета и статуса */
+.tasks-page__segmented { display: flex; flex-wrap: wrap; gap: 6px; }
+.tasks-page__segment { position: relative; display: inline-flex; }
+.tasks-page__segment input { position: absolute; opacity: 0; pointer-events: none; }
+.tasks-page__segment span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--bd-border-control);
+  border-radius: 8px;
+  background: var(--bd-surface);
+  color: var(--bd-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tasks-page__segment input:checked + span {
+  border-color: #b9d4fb;
+  background: var(--bd-primary-soft);
+  color: var(--bd-primary-text);
+}
+.tasks-page__segment input:focus-visible + span { outline: 2px solid var(--bd-primary); outline-offset: 2px; }
+.tasks-page__dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #94a3b8; }
+.tasks-page__dot--low { background: #94a3b8; }
+.tasks-page__dot--medium { background: #f59e0b; }
+.tasks-page__dot--high { background: #ef4444; }
+.tasks-page__dot--todo { background: #3b82f6; }
+.tasks-page__dot--inProgress { background: #f59e0b; }
+.tasks-page__dot--done { background: #22a06b; }

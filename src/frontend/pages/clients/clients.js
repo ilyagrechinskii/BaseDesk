@@ -271,10 +271,15 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
       title: client ? 'Редактировать клиента' : 'Новый клиент',
       submitLabel: client ? 'Сохранить изменения' : 'Добавить клиента',
       content:
-        '<label class="bd-field">Имя или название компании<input class="bd-input" name="name" maxlength="160" required value="' + esc(client?.name) + '"></label>' +
-        '<label class="bd-field">Телефон<input class="bd-input" name="phone" type="tel" maxlength="32" value="' + esc(client?.phone) + '"></label>' +
-        '<label class="bd-field">Электронная почта<input class="bd-input" name="email" type="email" maxlength="254" value="' + esc(client?.email) + '"></label>' +
-        '<label class="bd-field">Заметки<textarea class="bd-input" name="notes" maxlength="2000">' + esc(client?.notes) + '</textarea></label>',
+        '<label class="bd-field"><span>Имя или название компании <b class="bd-required">*</b></span><input class="bd-input" name="name" maxlength="160" required placeholder="Например, ООО Ромашка" value="' + esc(client?.name) + '"></label>' +
+        '<label class="bd-field">Телефон<input class="bd-input" name="phone" type="tel" maxlength="32" placeholder="+7 (___) ___-__-__" value="' + esc(client?.phone) + '"></label>' +
+        '<label class="bd-field">Электронная почта<input class="bd-input" name="email" type="email" maxlength="254" placeholder="example@mail.ru" value="' + esc(client?.email) + '"></label>' +
+        '<label class="bd-field">Заметки<textarea class="bd-input" name="notes" maxlength="2000" placeholder="Дополнительная информация о клиенте…">' + esc(client?.notes) + '</textarea></label>',
+      validate(values) {
+        const errors = {};
+        if (!String(values.get('name') ?? '').trim()) errors.name = 'Введите имя или название компании.';
+        return errors;
+      },
       async onSubmit(values, signal) {
         const payload = Object.fromEntries([...values].map(([key, value]) => [key, value.trim() || null]));
         if (!payload.name) throw new Error('Введите имя или название компании.');
@@ -308,8 +313,9 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
       }
       if (action === 'delete') {
         showDialog(page, {
-          title: 'Удалить клиента?',
-          content: '<p>Запись «' + esc(client.name) + '» будет удалена.</p>',
+          title: 'Удаление записи',
+          danger: true,
+          content: '<h3>Удалить клиента?</h3><p class="bd-muted">Запись «' + esc(client.name) + '» будет удалена. Это действие нельзя отменить.</p>',
           submitLabel: 'Удалить',
           submitClass: 'bd-button--danger',
           async onSubmit(_, signal) {
