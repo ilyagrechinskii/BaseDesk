@@ -2,32 +2,33 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Backend.Contracts.Common;
 using Backend.Contracts.Organizations;
-using Backend.Contracts.Workspaces;
-using Backend.Infrastructure;
 using Backend.Contracts.Sections;
+using Backend.Contracts.Workspaces;
+using Backend.Data;
+using Backend.Domain.Organizations;
+using Backend.Domain.Sections;
+using Backend.Domain.Workspaces;
+using Backend.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1) JSON: camelCase для enum ("clients", "owner") + регистронезависимый парсинг
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
 });
 
-// 2) Регистрация глобального обработчика исключений
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-builder.Services.AddSingleton<InMemoryStore>();
-
 var app = builder.Build();
 
-// 3) Exception handler — до остальных middleware
 app.UseExceptionHandler();
 
-
-// 4) Единый формат для framework-пустых 4xx/5xx
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
@@ -44,177 +45,248 @@ app.UseStatusCodePages(async context =>
     await response.WriteAsJsonAsync(new ErrorResponse(code, message));
 });
 
-// 5) Health (как было)
 app.MapGet("/api/health", () => Results.Json(new { status = "ok" }));
 
+// ============================================================
+// Organizations
+// ============================================================
 
-app.MapGet("/api/organizations/{id:guid}", (Guid id) =>
-{
-    // заглушка: в реальности поиск в хранилище
-    return ApiResults.NotFound(
-        $"Организация {id} не найдена.");
-});
-
-// Пример создания workspace с валидацией вложенных разделов
-app.MapPost("/api/organizations/{orgId:guid}/workspaces",
-    (Guid orgId, CreateWorkspaceRequest req) =>
-    {
-        // заглушка
-        return Results.Created($"/api/workspaces/{Guid.NewGuid()}", new { });
-    })
-.AddEndpointFilter<ValidationFilter<CreateWorkspaceRequest>>();
-
-app.MapPost("/api/organizations", (CreateOrganizationRequest req, InMemoryStore store) =>
+app.MapPost("/api/organizations", async (CreateOrganizationRequest req, AppDbContext db) =>
 {
     var name = req.Name.Trim();
     var desc = req.Description?.Trim();
 
     if (string.IsNullOrWhiteSpace(name))
-        return ApiResults.ValidationProblem(new[] {
-            new Backend.Contracts.Common.FieldError("name", "Поле обязательно.") });
+        return ApiResults.ValidationProblem(new[] { new FieldError("name", "Поле обязательно.") });
 
-    var r = store.CreateOrganization(name, desc);
-    if (!r.Success)
-        return ApiResults.Conflict(r.Message!);
+    if (await db.Organizations.AnyAsync(o => o.Name == name))
+        return ApiResults.Conflict($"Организация с именем '{name}' уже существует.");
 
-    return Results.Created($"/api/organizations/{r.Value!.Id}", MapOrg(r.Value, store));
+    var org = new Organization { Name = name, Description = desc };
+    db.Organizations.Add(org);
+    await db.SaveChangesAsync();
+
+    return Results.Created(
+        $"/api/organizations/{org.Id}",
+        new OrganizationResponse(org.Id, org.Name, org.Description, org.CreatedAt, org.UpdatedAt, 0, 0));
 })
 .AddEndpointFilter<ValidationFilter<CreateOrganizationRequest>>();
 
-app.MapGet("/api/organizations/{id:guid}", (Guid id, InMemoryStore store) =>
+app.MapGet("/api/organizations/{id:guid}", async (Guid id, AppDbContext db) =>
 {
-    var org = store.GetOrganization(id);
-    return org is null
-        ? ApiResults.NotFound($"Организация {id} не найдена.")
-        : Results.Ok(MapOrg(org, store));
+    var org = await db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id);
+    if (org is null)
+        return ApiResults.NotFound($"Организация {id} не найдена.");
+
+    var wc = await db.Workspaces.CountAsync(w => w.OrganizationId == id);
+    var mc = await db.Members.CountAsync(m => m.OrganizationId == id);
+
+    return Results.Ok(new OrganizationResponse(
+        org.Id, org.Name, org.Description, org.CreatedAt, org.UpdatedAt, wc, mc));
 });
 
 app.MapPut("/api/organizations/{id:guid}",
-    (Guid id, UpdateOrganizationRequest req, InMemoryStore store) =>
+    async (Guid id, UpdateOrganizationRequest req, AppDbContext db) =>
     {
         var name = req.Name.Trim();
         var desc = req.Description?.Trim();
 
         if (string.IsNullOrWhiteSpace(name))
-            return ApiResults.ValidationProblem(new[] {
-            new Backend.Contracts.Common.FieldError("name", "Поле обязательно.") });
+            return ApiResults.ValidationProblem(new[] { new FieldError("name", "Поле обязательно.") });
 
-        var r = store.UpdateOrganization(id, name, desc);
-        if (!r.Success)
-            return r.Error == StoreError.NotFound
-                ? ApiResults.NotFound(r.Message!)
-                : ApiResults.Conflict(r.Message!);
+        var org = await db.Organizations.FirstOrDefaultAsync(o => o.Id == id);
+        if (org is null)
+            return ApiResults.NotFound($"Организация {id} не найдена.");
 
-        return Results.Ok(MapOrg(r.Value!, store));
+        if (await db.Organizations.AnyAsync(o => o.Id != id && o.Name == name))
+            return ApiResults.Conflict($"Организация с именем '{name}' уже существует.");
+
+        org.Name = name;
+        org.Description = desc;
+        await db.SaveChangesAsync();
+
+        var wc = await db.Workspaces.CountAsync(w => w.OrganizationId == id);
+        var mc = await db.Members.CountAsync(m => m.OrganizationId == id);
+
+        return Results.Ok(new OrganizationResponse(
+            org.Id, org.Name, org.Description, org.CreatedAt, org.UpdatedAt, wc, mc));
     })
 .AddEndpointFilter<ValidationFilter<UpdateOrganizationRequest>>();
 
-app.MapDelete("/api/organizations/{id:guid}", (Guid id, InMemoryStore store) =>
+app.MapDelete("/api/organizations/{id:guid}", async (Guid id, AppDbContext db) =>
 {
-    var r = store.DeleteOrganization(id);
-    if (!r.Success)
-        return r.Error == StoreError.NotFound
-            ? ApiResults.NotFound(r.Message!)
-            : ApiResults.Conflict(r.Message!);
+    var org = await db.Organizations.FirstOrDefaultAsync(o => o.Id == id);
+    if (org is null)
+        return ApiResults.NotFound($"Организация {id} не найдена.");
+
+    if (await db.Workspaces.AnyAsync(w => w.OrganizationId == id))
+        return ApiResults.Conflict("Нельзя удалить организацию, содержащую рабочие пространства.");
+
+    db.Organizations.Remove(org);
+    await db.SaveChangesAsync();
     return Results.NoContent();
 });
 
+// ============================================================
+// Workspaces
+// ============================================================
+
 app.MapGet("/api/organizations/{orgId:guid}/workspaces",
-    (Guid orgId, InMemoryStore store) =>
+    async (Guid orgId, AppDbContext db) =>
     {
-        if (!store.OrganizationExists(orgId))
+        if (!await db.Organizations.AnyAsync(o => o.Id == orgId))
             return ApiResults.NotFound($"Организация {orgId} не найдена.");
 
-        var list = store.ListWorkspaces(orgId).Select(MapWs).ToList();
-        return Results.Ok(list);
+        var list = await db.Workspaces
+            .AsNoTracking()
+            .Where(w => w.OrganizationId == orgId)
+            .Include(w => w.Sections)
+            .ToListAsync();
+
+        return Results.Ok(list.Select(MapWorkspace).ToList());
     });
 
 app.MapPost("/api/organizations/{orgId:guid}/workspaces",
-    (Guid orgId, CreateWorkspaceRequest req, InMemoryStore store) =>
+    async (Guid orgId, CreateWorkspaceRequest req, AppDbContext db) =>
     {
         var name = req.Name.Trim();
         if (string.IsNullOrWhiteSpace(name))
-            return ApiResults.ValidationProblem(new[] {
-            new Backend.Contracts.Common.FieldError("name", "Поле обязательно.") });
+            return ApiResults.ValidationProblem(new[] { new FieldError("name", "Поле обязательно.") });
 
-        // Trim Title у разделов перед сохранением
-        var sections = req.Sections?.Select(s => s with { Title = s.Title.Trim() }).ToList();
+        if (!await db.Organizations.AnyAsync(o => o.Id == orgId))
+            return ApiResults.NotFound($"Организация {orgId} не найдена.");
 
-        var r = store.CreateWorkspace(orgId, name, sections);
-        if (!r.Success)
-            return r.Error == StoreError.NotFound
-                ? ApiResults.NotFound(r.Message!)
-                : ApiResults.Conflict(r.Message!);
+        if (await db.Workspaces.AnyAsync(w => w.OrganizationId == orgId && w.Name == name))
+            return ApiResults.Conflict($"Рабочее пространство с именем '{name}' уже существует в этой организации.");
 
-        return Results.Created($"/api/workspaces/{r.Value!.Id}", MapWs(r.Value));
+        var ws = new Workspace
+        {
+            OrganizationId = orgId,
+            Name = name,
+            Sections = (req.Sections ?? Array.Empty<SectionItemRequest>())
+                .Select(s => new Section
+                {
+                    Type = s.Type,
+                    Title = s.Title.Trim(),
+                    Position = s.Position,
+                    Enabled = s.Enabled ?? true
+                })
+                .ToList()
+        };
+
+        db.Workspaces.Add(ws);
+        await db.SaveChangesAsync();
+
+        return Results.Created($"/api/workspaces/{ws.Id}", MapWorkspace(ws));
     })
 .AddEndpointFilter<ValidationFilter<CreateWorkspaceRequest>>();
 
-app.MapGet("/api/workspaces/{id:guid}", (Guid id, InMemoryStore store) =>
+app.MapGet("/api/workspaces/{id:guid}", async (Guid id, AppDbContext db) =>
 {
-    var ws = store.GetWorkspace(id);
+    var ws = await db.Workspaces
+        .AsNoTracking()
+        .Include(w => w.Sections)
+        .FirstOrDefaultAsync(w => w.Id == id);
+
     return ws is null
         ? ApiResults.NotFound($"Рабочее пространство {id} не найдено.")
-        : Results.Ok(MapWs(ws));
+        : Results.Ok(MapWorkspace(ws));
 });
 
 app.MapPut("/api/workspaces/{id:guid}",
-    (Guid id, UpdateWorkspaceRequest req, InMemoryStore store) =>
+    async (Guid id, UpdateWorkspaceRequest req, AppDbContext db) =>
     {
         var name = req.Name.Trim();
         if (string.IsNullOrWhiteSpace(name))
-            return ApiResults.ValidationProblem(new[] {
-            new Backend.Contracts.Common.FieldError("name", "Поле обязательно.") });
+            return ApiResults.ValidationProblem(new[] { new FieldError("name", "Поле обязательно.") });
 
-        var r = store.UpdateWorkspace(id, name);
-        return r.Success
-            ? Results.Ok(MapWs(r.Value!))
-            : ApiResults.NotFound(r.Message!);
+        var ws = await db.Workspaces
+            .Include(w => w.Sections)
+            .FirstOrDefaultAsync(w => w.Id == id);
+        if (ws is null)
+            return ApiResults.NotFound($"Рабочее пространство {id} не найдено.");
+
+        if (await db.Workspaces.AnyAsync(w =>
+                w.Id != id && w.OrganizationId == ws.OrganizationId && w.Name == name))
+            return ApiResults.Conflict($"Рабочее пространство с именем '{name}' уже существует в этой организации.");
+
+        ws.Name = name;
+        await db.SaveChangesAsync();
+
+        return Results.Ok(MapWorkspace(ws));
     })
 .AddEndpointFilter<ValidationFilter<UpdateWorkspaceRequest>>();
 
-app.MapDelete("/api/workspaces/{id:guid}", (Guid id, InMemoryStore store) =>
+app.MapDelete("/api/workspaces/{id:guid}", async (Guid id, AppDbContext db) =>
 {
-    var r = store.DeleteWorkspace(id);
-    return r.Success
-        ? Results.NoContent()
-        : ApiResults.NotFound(r.Message!);
+    var ws = await db.Workspaces.FirstOrDefaultAsync(w => w.Id == id);
+    if (ws is null)
+        return ApiResults.NotFound($"Рабочее пространство {id} не найдено.");
+
+    db.Workspaces.Remove(ws);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
 });
 
+// ============================================================
+// Sections
+// ============================================================
+
 app.MapGet("/api/workspaces/{id:guid}/sections",
-    (Guid id, InMemoryStore store) =>
+    async (Guid id, AppDbContext db) =>
     {
-        var sections = store.GetSections(id);
-        return sections is null
-            ? ApiResults.NotFound($"Рабочее пространство {id} не найдено.")
-            : Results.Ok(sections.Select(MapSection).ToList());
+        if (!await db.Workspaces.AnyAsync(w => w.Id == id))
+            return ApiResults.NotFound($"Рабочее пространство {id} не найдено.");
+
+        var sections = await db.Sections
+            .AsNoTracking()
+            .Where(s => s.WorkspaceId == id)
+            .OrderBy(s => s.Position)
+            .ToListAsync();
+
+        return Results.Ok(sections.Select(MapSection).ToList());
     });
 
 app.MapPut("/api/workspaces/{id:guid}/sections",
-    (Guid id, UpdateSectionsRequest req, InMemoryStore store) =>
+    async (Guid id, UpdateSectionsRequest req, AppDbContext db) =>
     {
-        var sections = req.Sections
-            .Select(s => s with { Title = s.Title.Trim() })
+        if (!await db.Workspaces.AnyAsync(w => w.Id == id))
+            return ApiResults.NotFound($"Рабочее пространство {id} не найдено.");
+
+        // DELETE + INSERT делаем атомарно, чтобы не нарушить уникальные
+        // индексы (WorkspaceId, Type) и (WorkspaceId, Position) на полпути.
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        await db.Sections.Where(s => s.WorkspaceId == id).ExecuteDeleteAsync();
+
+        var newSections = req.Sections
+            .Select(s => new Section
+            {
+                WorkspaceId = id,
+                Type = s.Type,
+                Title = s.Title.Trim(),
+                Position = s.Position,
+                Enabled = s.Enabled ?? true
+            })
             .ToList();
 
-        var r = store.ReplaceSections(id, sections);
-        return r.Success
-            ? Results.Ok(r.Value!.Select(MapSection).ToList())
-            : ApiResults.NotFound(r.Message!);
+        db.Sections.AddRange(newSections);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Results.Ok(newSections.OrderBy(s => s.Position).Select(MapSection).ToList());
     })
 .AddEndpointFilter<ValidationFilter<UpdateSectionsRequest>>();
 
-static OrganizationResponse MapOrg(OrganizationEntity o, InMemoryStore s)
-{
-    var (wc, mc) = s.GetCounts(o.Id);
-    return new OrganizationResponse(o.Id, o.Name, o.Description, o.CreatedAt, o.UpdatedAt, wc, mc);
-}
+// ============================================================
+// Mappers
+// ============================================================
 
-static SectionResponse MapSection(SectionEntity s) =>
-    new(s.Id, s.WorkspaceId, s.Type, s.Title, s.Position, s.Enabled);
-
-static WorkspaceResponse MapWs(WorkspaceEntity w) =>
+static WorkspaceResponse MapWorkspace(Workspace w) =>
     new(w.Id, w.OrganizationId, w.Name,
         w.Sections.OrderBy(s => s.Position).Select(MapSection).ToList());
+
+static SectionResponse MapSection(Section s) =>
+    new(s.Id, s.WorkspaceId, s.Type, s.Title, s.Position, s.Enabled);
 
 app.Run();
