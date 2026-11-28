@@ -9,6 +9,7 @@ const MIN_HEIGHT = 680;
 const FRONTEND_INDEX_PATH = path.resolve(__dirname, '../src/frontend/index.html');
 const FRONTEND_ROOT_DIR = path.resolve(__dirname, '../src/frontend');
 
+
 let mainWindow = null;
 let isQuitting = false;
 
