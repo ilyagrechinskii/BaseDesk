@@ -4,15 +4,10 @@ export const orderSeed = [
   { id: 'order-101', number: '101', client: 'Студия Вектор', title: 'Разработка сайта', quantity: 1, price: 25000, status: 'new', payment: 'unpaid', notes: '' },
   { id: 'order-102', number: '102', client: 'ООО Ромашка', title: 'Консультация', quantity: 2, price: 5000, status: 'working', payment: 'partial', notes: '' },
 ];
-export const financeSeed = [
-  { id: 'operation-1', title: 'Оплата заказа №102', type: 'income', amount: 5000, category: 'Продажи', date: '2026-11-23', notes: '' },
-  { id: 'operation-2', title: 'Оплата хостинга', type: 'expense', amount: 1900, category: 'Услуги', date: '2026-11-21', notes: '' },
-];
 
 const currency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' });
 const orderStatus = { new: 'Новый', working: 'В обработке', done: 'Завершён' };
 const paymentStatus = { unpaid: 'Не оплачен', partial: 'Частично оплачен', paid: 'Оплачен' };
-const operationTypes = { income: 'Доход', expense: 'Расход' };
 
 function header(title, description, add = false) {
   return `<header class="bd-page-header">
@@ -29,10 +24,6 @@ function select(name, value, options) {
 
 function input(name, value, attributes = '') {
   return `<input class="bd-input" name="${name}" value="${esc(value)}" ${attributes}>`;
-}
-
-function displayDate(value) {
-  return value?.split('-').reverse().join('.') || '—';
 }
 
 function orderLines(item) {
@@ -119,27 +110,7 @@ const order = {
   required: ['number', 'client'],
 };
 
-const finance = {
-  title: 'Финансы',
-  description: 'Доходы и расходы рабочего пространства.',
-  item: 'операцию',
-  createTitle: 'Новая операция',
-  fields: ['Операция', 'Тип', 'Сумма', 'Категория', 'Дата'],
-  values: item => [item.title, operationTypes[item.type], currency.format(item.amount), item.category || '—', displayDate(item.date)],
-  form: item => `
-    <label class="bd-field">Тип операции${select('type', item.type, operationTypes)}</label>
-    <label class="bd-field">Название операции${input('title', item.title, 'required maxlength="160"')}</label>
-    <div class="bd-field-row">
-      <label class="bd-field">Сумма, ₽${input('amount', item.amount, 'type="number" required min="0.01" max="999999999" step="0.01"')}</label>
-      <label class="bd-field">Дата${input('date', item.date, 'type="date" required')}</label>
-    </div>
-    <label class="bd-field">Категория${input('category', item.category, 'maxlength="80"')}</label>`,
-  numeric: ['amount'],
-  required: ['title'],
-};
-
 export function mountOrders(root, options) { mountMockList(root, options, order); }
-export function mountFinances(root, options) { mountMockList(root, options, finance); }
 
 function mountMockList(root, { records }, config) {
   root.innerHTML = `<section class="bd-page">${header(config.title, config.description, true)}
@@ -219,19 +190,3 @@ function mountMockList(root, { records }, config) {
   render();
 }
 
-export function mountAnalytics(root, { orders, finances, warehouse }) {
-  const operations = finances.list();
-  const sum = type => operations.filter(item => item.type === type).reduce((total, item) => total + item.amount, 0);
-  const income = sum('income');
-  const expense = sum('expense');
-  const metrics = [
-    ['Доходы', currency.format(income)],
-    ['Расходы', currency.format(expense)],
-    ['Баланс', currency.format(income - expense)],
-    ['Заказы', orders.list().length],
-    ['Товары на складе', warehouse.list().reduce((total, item) => total + item.quantity, 0)],
-  ];
-  root.innerHTML = `<section class="bd-page">${header('Аналитика', 'Сводка по заказам, складу и финансам.')}
-    <div class="bd-home-grid">${metrics.map(([label, value]) => `<section class="bd-panel bd-home-card"><h2>${label}</h2><p>${esc(value)}</p></section>`).join('')}</div>
-  </section>`;
-}

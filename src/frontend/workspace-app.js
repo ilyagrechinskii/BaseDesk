@@ -9,7 +9,10 @@ import { mountLogin, readSession, signOut } from './pages/login.js';
 import { mountTasksPage } from './pages/tasks/page.js';
 import { products } from './pages/warehouse/mock-data.js';
 import { mountWarehousePage } from './pages/warehouse/page.js';
-import { mountOrders, mountFinances, mountAnalytics, orderSeed, financeSeed } from './pages/mock-sections.js';
+import { mountOrders, orderSeed } from './pages/mock-sections.js';
+import { mountFinances } from './pages/finances/page.js';
+import { financeSeed } from './pages/finances/mock-data.js';
+import { mountAnalytics } from './pages/analytics/page.js';
 
 const app = document.querySelector('#app');
 let session = readSession();
@@ -163,7 +166,7 @@ function render() {
     tasks: api.records(workspaceId, 'tasks'),
     warehouse: mockRecords(workspaceId, 'warehouse', products),
     orders: mockRecords(workspaceId, 'orders', orderSeed),
-    finances: mockRecords(workspaceId, 'finances', financeSeed),
+    finances: mockRecords(workspaceId, 'finance', financeSeed),
   };
   app.className = 'bd-shell';
   app.innerHTML = `${renderSidebar(context, session, route)}<main class="bd-shell__main"></main>`;
@@ -176,8 +179,8 @@ function render() {
     case 'tasks': unmount = mountTasksPage(root, options); break;
     case 'warehouse': unmount = mountWarehousePage(root, options); break;
     case 'orders': mountOrders(root, options); break;
-    case 'finances': mountFinances(root, options); break;
-    case 'analytics': mountAnalytics(root, stores); break;
+    case 'finances': unmount = mountFinances(root, options); break;
+    case 'analytics': unmount = mountAnalytics(root, { stores, onBack: options.onBack }); break;
     case 'settings':
       root.innerHTML = `<section class="bd-page">
         <header class="bd-page-header"><h1>Настройки</h1></header>
