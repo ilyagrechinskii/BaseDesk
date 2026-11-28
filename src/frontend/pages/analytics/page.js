@@ -91,6 +91,8 @@ const TEMPLATE = `
       <div class="an-statuses" data-task-statuses></div>
     </section>
   </div>
+
+  <div class="an-toast" data-toast role="status" aria-live="polite"></div>
 </section>`;
 
 export function mountAnalytics(root, options = {}) {
@@ -117,6 +119,16 @@ export function mountAnalytics(root, options = {}) {
   let orders = read(options.orders, stores?.orders);
   let clients = Array.isArray(options.clients) ? options.clients : [];
   let tasks = Array.isArray(options.tasks) ? options.tasks : [];
+  let toastTimer;
+
+  const toast = find('toast');
+
+  function say(text) {
+    toast.textContent = text;
+    toast.classList.add('an-toast--show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('an-toast--show'), 2600);
+  }
 
   const months = availableMonths(finances);
   let anchor = months.includes(DEFAULT_MONTH) ? DEFAULT_MONTH : (months[0] ?? DEFAULT_MONTH);
@@ -256,8 +268,8 @@ export function mountAnalytics(root, options = {}) {
   }
 
   listen(find('back'), 'click', () => onBack?.());
-  listen(find('ai'), 'click', () => {});
-  listen(find('bell'), 'click', () => {});
+  listen(find('ai'), 'click', () => say('ИИ-помощник появится в следующем обновлении.'));
+  listen(find('bell'), 'click', () => say('Новых уведомлений нет.'));
 
   page.querySelectorAll('[data-period]').forEach(button => {
     button.addEventListener('click', () => {
@@ -295,6 +307,7 @@ export function mountAnalytics(root, options = {}) {
 
   return function unmountAnalyticsPage() {
     controller.abort();
+    clearTimeout(toastTimer);
     root.replaceChildren();
   };
 }

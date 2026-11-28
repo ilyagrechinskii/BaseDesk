@@ -234,6 +234,45 @@
 
 .an-empty { padding: 18px 0; text-align: center; color: var(--bd-text-muted); font-size: 13px; }
 
+.an-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 360px;
+  padding: 12px 16px;
+  border: 1px solid #cfe1fb;
+  border-radius: 10px;
+  background: #f3f8ff;
+  color: var(--bd-primary-text);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--bd-shadow);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.an-toast::before {
+  content: "i";
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bd-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  flex: none;
+}
+
+.an-toast--show { opacity: 1; transform: translateY(0); }
+
 @media (max-width: 1080px) {
   .an-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .an-split { grid-template-columns: minmax(0, 1fr); }
