@@ -1,9 +1,4 @@
 .clients-page {
-  --bd-text: #21375e;
-  --bd-text-muted: #7d9bc2;
-  --bd-border: #e0ecf8;
-  --bd-surface: #fbfdff;
-  --bd-surface-soft: #f7fbff;
   max-width: var(--bd-content-max-width);
   margin: 0 auto;
   padding: 24px;
@@ -12,7 +7,7 @@
 }
 .clients-page *, .clients-page *::before, .clients-page *::after { box-sizing: border-box; }
 .clients-page [hidden] { display: none !important; }
-.clients-page button, .clients-page input { font: inherit; color: inherit; }
+.clients-page button:not(.bd-button), .clients-page input:not(.bd-input) { font: inherit; color: inherit; }
 .clients-page button { cursor: pointer; }
 .clients-page svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .clients-page .clients { display: flex; flex-direction: column; gap: 18px; min-width: 0; }

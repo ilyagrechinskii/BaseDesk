@@ -11,9 +11,11 @@ public sealed class Organization : IValidatableObject
 
     public string? Description { get; set; }
 
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public string? Logo { get; set; }
 
-    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; set; } = RecordClock.UtcNow;
+
+    public DateTimeOffset UpdatedAt { get; set; } = RecordClock.UtcNow;
 
     public ICollection<Workspace> Workspaces { get; set; } = new List<Workspace>();
 

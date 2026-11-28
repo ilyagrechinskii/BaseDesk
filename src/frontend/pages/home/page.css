@@ -1,27 +1,10 @@
-/* Базовые сбросы */
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
-body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f8f9fa;
-    color: #111827;
-    display: flex;
-    justify-content: center;
-    padding: 40px 20px;
-}
-
-/* Контейнер страницы */
 .base-home-container {
-    background: #ffffff;
-    max-width: 680px;
+    background: var(--bd-surface);
+    max-width: 610px;
     width: 100%;
-    padding: 48px;
-    border-radius: 16px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    padding: clamp(20px, 4vw, 36px);
+    border-radius: var(--bd-radius);
+    box-shadow: var(--bd-shadow);
 }
 
 /* --- ЛОГОТИП --- */
@@ -30,13 +13,13 @@ body {
     align-items: center;
     justify-content: center;
     gap: 16px;
-    margin-bottom: 40px;
+    margin-bottom: 16px;
 }
 
 .base-logo-text {
     font-size: 28px;
     font-weight: 700;
-    color: #111827;
+    color: var(--bd-heading);
     letter-spacing: -0.5px;
 }
 
@@ -45,7 +28,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 48px;
+    margin-bottom: 24px;
 }
 
 .base-step {
@@ -68,7 +51,7 @@ body {
     font-weight: 600;
     font-size: 14px;
     margin-bottom: 8px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--bd-border-control);
 }
 
 .base-step__label {
@@ -79,20 +62,20 @@ body {
 
 /* Активный шаг (синий) */
 .base-step--active .base-step__circle {
-    background-color: #2563eb;
-    color: #ffffff;
-    border-color: #2563eb;
+    background-color: var(--bd-primary);
+    color: white;
+    border-color: var(--bd-primary);
 }
 
 .base-step--active .base-step__label {
-    color: #2563eb;
+    color: var(--bd-primary);
 }
 
 /* Завершенный шаг (белый фон, синяя галочка) */
 .base-step--completed .base-step__circle {
-    background-color: #ffffff;
-    color: #2563eb;
-    border-color: #2563eb;
+    background-color: white;
+    color: var(--bd-primary);
+    border-color: var(--bd-primary);
     font-weight: bold;
 }
 
@@ -100,7 +83,7 @@ body {
 .base-step__line {
     width: 120px;
     height: 2px;
-    background-color: #e5e7eb;
+    background-color: var(--bd-border-control);
     margin: 0 16px;
     margin-bottom: 24px;
     z-index: 1;
@@ -109,19 +92,19 @@ body {
 /* --- ЗАГОЛОВКИ --- */
 .base-title {
     text-align: center;
-    margin-bottom: 40px;
+    margin-bottom: 16px;
 }
 
 .base-title h1 {
     font-size: 26px;
     font-weight: 700;
     margin-bottom: 12px;
-    color: #111827;
+    color: var(--bd-heading);
 }
 
 .base-title p {
     font-size: 15px;
-    color: #6b7280;
+    color: var(--bd-text-muted);
     line-height: 1.5;
 }
 
@@ -130,7 +113,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 24px;
-    margin-bottom: 40px;
+    margin-bottom: 16px;
 }
 
 .base-form-group {
@@ -142,7 +125,7 @@ body {
 .base-form-group label {
     font-size: 14px;
     font-weight: 500;
-    color: #111827;
+    color: var(--bd-heading);
 }
 
 /* Обертка для инпутов с иконками */
@@ -167,13 +150,13 @@ body {
     border-radius: 8px;
     font-size: 14px;
     font-family: inherit;
-    color: #111827;
+    color: var(--bd-heading);
     transition: border-color 0.2s;
 }
 
 .base-input:focus {
     outline: none;
-    border-color: #2563eb;
+    border-color: var(--bd-primary);
 }
 
 /* Textarea */
@@ -192,7 +175,7 @@ body {
     border-radius: 8px;
     font-size: 14px;
     font-family: inherit;
-    color: #111827;
+    color: var(--bd-heading);
     transition: border-color 0.2s;
     min-height: 100px;
     resize: vertical;
@@ -200,12 +183,12 @@ body {
 
 .base-textarea:focus {
     outline: none;
-    border-color: #2563eb;
+    border-color: var(--bd-primary);
 }
 
 .base-hint {
     font-size: 12px;
-    color: #6b7280;
+    color: var(--bd-text-muted);
 }
 
 /* Блок загрузки логотипа */
@@ -219,7 +202,7 @@ body {
 .base-upload-box {
     width: 72px;
     height: 72px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--bd-border-control);
     border-radius: 8px;
     display: flex;
     align-items: center;
@@ -229,16 +212,16 @@ body {
 }
 
 /* Кнопка "Загрузить логотип" (белая) */
-.btn-upload {
+.base-home-container .btn-upload {
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0 24px;
     height: 48px;
-    background: #ffffff;
+    background: var(--bd-surface);
     border: 1px solid #d1d5db;
     border-radius: 8px;
-    color: #2563eb;
+    color: var(--bd-primary);
     font-size: 15px;
     font-weight: 500;
     cursor: pointer;
@@ -246,7 +229,7 @@ body {
     transition: background 0.2s;
 }
 
-.btn-upload:hover {
+.base-home-container .btn-upload:hover {
     background: #f9fafb;
 }
 
@@ -255,23 +238,36 @@ body {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
-    margin-bottom: 40px;
+    margin-bottom: 16px;
 }
 
 .base-card {
     display: flex;
     align-items: flex-start;
     padding: 24px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--bd-border-control);
     border-radius: 12px;
     cursor: pointer;
     position: relative;
     transition: all 0.2s ease;
-    background: #ffffff;
+    background: var(--bd-surface);
 }
 
 .base-card input {
-    display: none;
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.base-card:has(input:focus-visible) {
+    outline: 2px solid var(--bd-primary);
+    outline-offset: 3px;
 }
 
 /* Круглая обертка для иконки */
@@ -292,7 +288,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #2563eb; /* Синий цвет иконки */
+    color: var(--bd-primary); /* Синий цвет иконки */
 }
 
 /* Выбранное состояние */
@@ -304,12 +300,12 @@ body {
     font-size: 16px;
     font-weight: 600;
     margin-bottom: 6px;
-    color: #111827;
+    color: var(--bd-heading);
 }
 
 .base-card__content p {
     font-size: 13px;
-    color: #6b7280;
+    color: var(--bd-text-muted);
     line-height: 1.4;
 }
 
@@ -327,6 +323,7 @@ body {
     justify-content: center;
     font-size: 12px;
     transition: all 0.2s ease;
+    pointer-events: none;
 }
 
 /* Состояния карточек */
@@ -336,14 +333,14 @@ body {
 }
 
 .base-card--selected {
-    border-color: #2563eb;
+    border-color: var(--bd-primary);
     background-color: #f8faff;
 }
 
 .base-card--selected .base-card__check {
-    background-color: #2563eb;
-    border-color: #2563eb;
-    color: #ffffff;
+    background-color: var(--bd-primary);
+    border-color: var(--bd-primary);
+    color: white;
 }
 
 /* --- КНОПКИ ВНИЗУ --- */
@@ -353,7 +350,7 @@ body {
     gap: 16px;
 }
 
-.btn {
+.base-home-container .btn {
     flex: 1;
     padding: 12px 24px;
     border-radius: 8px;
@@ -366,41 +363,58 @@ body {
     font-family: inherit;
 }
 
-.btn--secondary {
-    background: #ffffff;
+.base-home-container .btn--secondary {
+    background: var(--bd-surface);
     border: 1px solid #d1d5db;
     color: #374151;
 }
 
-.btn--secondary:hover {
+.base-home-container .btn--secondary:hover {
     background: #f3f4f6;
 }
 
-.btn--primary {
-    background: #2563eb;
-    color: #ffffff;
+.base-home-container .btn--primary {
+    background: var(--bd-primary);
+    color: white;
 }
 
-.btn--primary:hover {
+.base-home-container .btn--primary:hover {
     background: #1d4ed8;
 }
 /* Состояние наведения (Hover) для кнопок */
-.btn--primary:hover {
+.base-home-container .btn--primary:hover {
     background: #1d4ed8; /* Чуть темнее синий */
 }
 
 /* Состояние нажатия (Active) */
-.btn--primary:active {
+.base-home-container .btn--primary:active {
     background: #1e40af; /* Еще темнее */
 }
 
 /* Неактивная кнопка (Disabled) */
-.btn:disabled {
+.base-home-container .btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
     background: #d1d5db; /* Серый фон */
     color: #9ca3af;
     border-color: #d1d5db;
 }
-.base-error { color: #b91c1c; }
-.base-input[aria-invalid="true"] { border-color: #b91c1c; }
+.base-error { color: var(--bd-danger-text); }
+.base-input[aria-invalid="true"] { border-color: var(--bd-danger-text); }
+
+.base-home-container { margin: 0 auto; border: 1px solid var(--bd-border); }
+.base-home-container .bd-icon { width: 24px; height: 24px; }
+.base-upload-row .bd-input { height: auto; }
+.base-upload-row ::file-selector-button {
+    margin-right: 8px;
+    padding: 3px 8px;
+    border: 1px solid var(--bd-border-control);
+    border-radius: var(--bd-radius-sm);
+    background: var(--bd-primary-soft);
+    color: var(--bd-primary-text);
+    font: inherit;
+    cursor: pointer;
+}
+@media (max-width: 580px) {
+    .base-cards { grid-template-columns: 1fr; }
+}
