@@ -22,6 +22,44 @@ namespace Backend.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Backend.Domain.Clients.Client", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.ToTable("clients", (string)null);
+                });
+
             modelBuilder.Entity("Backend.Domain.Members.OrganizationMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -106,6 +144,47 @@ namespace Backend.Migrations
                     b.ToTable("sections", (string)null);
                 });
 
+            modelBuilder.Entity("Backend.Domain.Tasks.TaskItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DueDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("WorkspaceId", "Status");
+
+                    b.ToTable("tasks", (string)null);
+                });
+
             modelBuilder.Entity("Backend.Domain.Workspaces.Workspace", b =>
                 {
                     b.Property<Guid>("Id")
@@ -127,6 +206,17 @@ namespace Backend.Migrations
                     b.ToTable("workspaces", (string)null);
                 });
 
+            modelBuilder.Entity("Backend.Domain.Clients.Client", b =>
+                {
+                    b.HasOne("Backend.Domain.Workspaces.Workspace", "Workspace")
+                        .WithMany("Clients")
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Workspace");
+                });
+
             modelBuilder.Entity("Backend.Domain.Members.OrganizationMember", b =>
                 {
                     b.HasOne("Backend.Domain.Organizations.Organization", "Organization")
@@ -142,6 +232,17 @@ namespace Backend.Migrations
                 {
                     b.HasOne("Backend.Domain.Workspaces.Workspace", "Workspace")
                         .WithMany("Sections")
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Tasks.TaskItem", b =>
+                {
+                    b.HasOne("Backend.Domain.Workspaces.Workspace", "Workspace")
+                        .WithMany("Tasks")
                         .HasForeignKey("WorkspaceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -169,7 +270,11 @@ namespace Backend.Migrations
 
             modelBuilder.Entity("Backend.Domain.Workspaces.Workspace", b =>
                 {
+                    b.Navigation("Clients");
+
                     b.Navigation("Sections");
+
+                    b.Navigation("Tasks");
                 });
 #pragma warning restore 612, 618
         }
