@@ -9,7 +9,7 @@ public class TaskItem : IAuditableEntity
 
     public string Title { get; set; } = null!;               // обязательное, ≤200
     public string? Description { get; set; }                  // опциональное, text
-    public TaskStatus Status { get; set; } = TaskStatus.New;  // по умолчанию New
+    public TaskItemStatus Status { get; set; } = TaskItemStatus.New;
     public TaskPriority Priority { get; set; } = TaskPriority.Medium;
     public DateTimeOffset? DueDate { get; set; }              // опциональное
 

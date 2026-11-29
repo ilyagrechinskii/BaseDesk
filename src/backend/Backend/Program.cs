@@ -10,6 +10,8 @@ using Backend.Domain.Sections;
 using Backend.Domain.Workspaces;
 using Backend.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Backend.Contracts.Tasks;
+using Backend.Domain.Tasks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -279,6 +281,155 @@ app.MapPut("/api/workspaces/{id:guid}/sections",
 .AddEndpointFilter<ValidationFilter<UpdateSectionsRequest>>();
 
 // ============================================================
+// Tasks
+// ============================================================
+
+app.MapGet("/api/workspaces/{workspaceId:guid}/tasks",
+    async (Guid workspaceId,
+           string? status, string? priority,
+           DateTimeOffset? dueFrom, DateTimeOffset? dueTo,
+           string? search,
+           AppDbContext db) =>
+    {
+        if (!await db.Workspaces.AnyAsync(w => w.Id == workspaceId))
+            return ApiResults.NotFound($"Рабочее пространство {workspaceId} не найдено.");
+
+        var query = db.Tasks.AsNoTracking().Where(t => t.WorkspaceId == workspaceId);
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<TaskItemStatus>(status, ignoreCase: true, out var st) ||
+                !Enum.IsDefined(st))
+                return ApiResults.ValidationProblem(new[] {
+                    new FieldError("status", "Недопустимый статус.") });
+            query = query.Where(t => t.Status == st);
+        }
+
+        if (!string.IsNullOrWhiteSpace(priority))
+        {
+            if (!Enum.TryParse<TaskPriority>(priority, ignoreCase: true, out var pr) ||
+                !Enum.IsDefined(pr))
+                return ApiResults.ValidationProblem(new[] {
+                    new FieldError("priority", "Недопустимый приоритет.") });
+            query = query.Where(t => t.Priority == pr);
+        }
+
+        if (dueFrom.HasValue) query = query.Where(t => t.DueDate != null && t.DueDate >= dueFrom);
+        if (dueTo.HasValue) query = query.Where(t => t.DueDate != null && t.DueDate <= dueTo);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            query = query.Where(t => EF.Functions.ILike(t.Title, $"%{s}%"));
+        }
+
+        var list = await query
+            .OrderBy(t => t.DueDate == null)   // задачи со сроком — выше
+            .ThenBy(t => t.DueDate)
+            .ThenByDescending(t => t.CreatedAt)
+            .ToListAsync();
+
+        return Results.Ok(list.Select(MapTask).ToList());
+    });
+
+app.MapGet("/api/workspaces/{workspaceId:guid}/tasks/{id:guid}",
+    async (Guid workspaceId, Guid id, AppDbContext db) =>
+    {
+        var task = await db.Tasks.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == id && t.WorkspaceId == workspaceId);
+
+        return task is null
+            ? ApiResults.NotFound($"Задача {id} не найдена в рабочем пространстве {workspaceId}.")
+            : Results.Ok(MapTask(task));
+    });
+
+app.MapPost("/api/workspaces/{workspaceId:guid}/tasks",
+    async (Guid workspaceId, CreateTaskRequest req, AppDbContext db) =>
+    {
+        if (!await db.Workspaces.AnyAsync(w => w.Id == workspaceId))
+            return ApiResults.NotFound($"Рабочее пространство {workspaceId} не найдено.");
+
+        if (req.Status is { } s && !Enum.IsDefined(s))
+            return ApiResults.ValidationProblem(new[] {
+                new FieldError("status", "Недопустимый статус.") });
+        if (req.Priority is { } p && !Enum.IsDefined(p))
+            return ApiResults.ValidationProblem(new[] {
+                new FieldError("priority", "Недопустимый приоритет.") });
+
+        var task = new TaskItem
+        {
+            WorkspaceId = workspaceId,
+            Title = req.Title.Trim(),
+            Description = req.Description?.Trim(),
+            Status = req.Status ?? TaskItemStatus.New,
+            Priority = req.Priority ?? TaskPriority.Medium,
+            DueDate = req.DueDate?.ToUniversalTime()
+        };
+
+        db.Tasks.Add(task);
+        await db.SaveChangesAsync();
+
+        return Results.Created($"/api/workspaces/{workspaceId}/tasks/{task.Id}", MapTask(task));
+    })
+.AddEndpointFilter<ValidationFilter<CreateTaskRequest>>();
+
+app.MapPut("/api/workspaces/{workspaceId:guid}/tasks/{id:guid}",
+    async (Guid workspaceId, Guid id, UpdateTaskRequest req, AppDbContext db) =>
+    {
+        var task = await db.Tasks
+            .FirstOrDefaultAsync(t => t.Id == id && t.WorkspaceId == workspaceId);
+        if (task is null)
+            return ApiResults.NotFound($"Задача {id} не найдена в рабочем пространстве {workspaceId}.");
+
+        if (req.Status is { } s && !Enum.IsDefined(s))
+            return ApiResults.ValidationProblem(new[] {
+                new FieldError("status", "Недопустимый статус.") });
+        if (req.Priority is { } p && !Enum.IsDefined(p))
+            return ApiResults.ValidationProblem(new[] {
+                new FieldError("priority", "Недопустимый приоритет.") });
+
+        task.Title = req.Title.Trim();
+        task.Description = req.Description?.Trim();
+        if (req.Status.HasValue) task.Status = req.Status.Value;
+        if (req.Priority.HasValue) task.Priority = req.Priority.Value;
+        task.DueDate = req.DueDate?.ToUniversalTime();
+
+        await db.SaveChangesAsync();
+        return Results.Ok(MapTask(task));
+    })
+.AddEndpointFilter<ValidationFilter<UpdateTaskRequest>>();
+
+app.MapPatch("/api/workspaces/{workspaceId:guid}/tasks/{id:guid}/status",
+    async (Guid workspaceId, Guid id, UpdateTaskStatusRequest req, AppDbContext db) =>
+    {
+        if (!Enum.IsDefined(req.Status))
+            return ApiResults.ValidationProblem(new[] {
+                new FieldError("status", "Недопустимый статус.") });
+
+        var task = await db.Tasks
+            .FirstOrDefaultAsync(t => t.Id == id && t.WorkspaceId == workspaceId);
+        if (task is null)
+            return ApiResults.NotFound($"Задача {id} не найдена в рабочем пространстве {workspaceId}.");
+
+        task.Status = req.Status;
+        await db.SaveChangesAsync();
+        return Results.Ok(MapTask(task));
+    })
+.AddEndpointFilter<ValidationFilter<UpdateTaskStatusRequest>>();
+
+app.MapDelete("/api/workspaces/{workspaceId:guid}/tasks/{id:guid}",
+    async (Guid workspaceId, Guid id, AppDbContext db) =>
+    {
+        var task = await db.Tasks
+            .FirstOrDefaultAsync(t => t.Id == id && t.WorkspaceId == workspaceId);
+        if (task is null)
+            return ApiResults.NotFound($"Задача {id} не найдена в рабочем пространстве {workspaceId}.");
+
+        db.Tasks.Remove(task);
+        await db.SaveChangesAsync();
+        return Results.NoContent();
+    });
+
+// ============================================================
 // Mappers
 // ============================================================
 
@@ -288,5 +439,9 @@ static WorkspaceResponse MapWorkspace(Workspace w) =>
 
 static SectionResponse MapSection(Section s) =>
     new(s.Id, s.WorkspaceId, s.Type, s.Title, s.Position, s.Enabled);
+
+static TaskResponse MapTask(TaskItem t) =>
+    new(t.Id, t.WorkspaceId, t.Title, t.Description,
+        t.Status, t.Priority, t.DueDate, t.CreatedAt, t.UpdatedAt);
 
 app.Run();

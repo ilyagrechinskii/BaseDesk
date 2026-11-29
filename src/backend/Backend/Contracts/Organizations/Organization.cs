@@ -3,7 +3,7 @@ using Backend.Domain.Workspaces;
 
 namespace Backend.Domain.Organizations;
 
-public class Organization
+public class Organization : IAuditableEntity
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = null!;
