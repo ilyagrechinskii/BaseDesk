@@ -5,19 +5,34 @@ function isTrustedFrame(event, getMainWindow) {
   if (!mainWindow || mainWindow.isDestroyed() || !event.senderFrame) {
     return false;
   }
-  return event.senderFrame.routingId === mainWindow.webContents.mainFrame.routingId;
+  return event.sender === mainWindow.webContents && event.senderFrame === event.sender.mainFrame;
 }
 
-function normalizeBaseUrl(rawUrl, fallbackUrl) {
-  const candidate = typeof rawUrl === 'string' && rawUrl.trim() ? rawUrl.trim() : fallbackUrl;
-  const parsed = new URL(candidate);
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Unsupported backend protocol');
+function registerAppHandlers({ ipcMain, getMainWindow }) {
+  const config = import('../../src/frontend/api-config.mjs');
+  const transport = import('../../src/frontend/api-transport.mjs');
+  const pending = new Map();
+  async function base() {
+    return (await config).apiBaseUrl(process.env.BASEDESK_API_URL);
   }
-  return parsed.toString().replace(/\/+$/, '');
-}
-
-function registerAppHandlers({ ipcMain, getMainWindow, defaultApiBaseUrl }) {
+  ipcMain.on('backend:cancel', (event, id) => {
+    if (isTrustedFrame(event, getMainWindow)) pending.get(id)?.abort();
+  });
+  ipcMain.handle('backend:request', async (event, id, input) => {
+    if (!isTrustedFrame(event, getMainWindow)) throw new Error('Untrusted IPC sender');
+    if (typeof id !== 'string' || pending.has(id)) throw new Error('Invalid request ID');
+    const controller = new AbortController();
+    pending.set(id, controller);
+    try {
+      const value = await (await transport).sendJson(await base(), input, controller.signal);
+      return { ok: true, value };
+    } catch (error) {
+      return { ok: false, error: { message: error.message, kind: error.kind || 'request',
+        status: error.status, errors: error.errors, problem: error.problem } };
+    } finally {
+      pending.delete(id);
+    }
+  });
   ipcMain.handle('app:get-meta', (event) => {
     if (!isTrustedFrame(event, getMainWindow)) {
       throw new Error('Untrusted IPC sender');
@@ -30,13 +45,14 @@ function registerAppHandlers({ ipcMain, getMainWindow, defaultApiBaseUrl }) {
     };
   });
 
-  ipcMain.handle('backend:get-config', (event) => {
+  ipcMain.handle('backend:get-config', async (event) => {
     if (!isTrustedFrame(event, getMainWindow)) {
       throw new Error('Untrusted IPC sender');
     }
     return {
-      apiBaseUrl: normalizeBaseUrl(process.env.BASEDESK_API_URL, defaultApiBaseUrl),
+      apiBaseUrl: await base(),
       transport: 'http-json',
+      useBackend: process.env.BASEDESK_USE_BACKEND === '1',
     };
   });
 
@@ -45,26 +61,12 @@ function registerAppHandlers({ ipcMain, getMainWindow, defaultApiBaseUrl }) {
       throw new Error('Untrusted IPC sender');
     }
 
-    const baseUrl = normalizeBaseUrl(customUrl, defaultApiBaseUrl);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3000);
-
+    const baseUrl = (await config).apiBaseUrl(customUrl || await base());
     try {
-      const response = await fetch(`${baseUrl}/health`, { signal: controller.signal });
-      return {
-        reachable: response.ok,
-        status: response.status,
-        baseUrl,
-      };
+      await (await transport).sendJson(baseUrl, { path: '/health', method: 'GET' });
+      return { reachable: true, status: 200, baseUrl };
     } catch (error) {
-      return {
-        reachable: false,
-        status: null,
-        baseUrl,
-        error: error instanceof Error ? error.message : 'Connection failed',
-      };
-    } finally {
-      clearTimeout(timeoutId);
+      return { reachable: false, status: error.status ?? null, baseUrl, error: error.message };
     }
   });
 }

@@ -4,7 +4,8 @@
   "description": "Desktop wrapper for BaseDesk",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test:api": "electron test/api-smoke.cjs"
   },
   "devDependencies": {
     "electron": "^45.0.0"

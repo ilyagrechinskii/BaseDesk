@@ -1,62 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http://localhost:5261; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
   <title>BaseDesk</title>
-
-  <!-- Общие стили и дизайн-токены -->
-  <link rel="stylesheet" href="./styles/typography.css" />
-  <link rel="stylesheet" href="./styles/tokens.css" />
-  <link rel="stylesheet" href="./styles/sidebar.css" />
-
-  <!-- Стили экранов -->
-  <link rel="stylesheet" href="./pages/home/page.css" />
-  <link rel="stylesheet" href="./pages/clients/clients.css" />
-  <link rel="stylesheet" href="./pages/tasks/page.css" />
-
-  <style>
-    .shell-back-bar {
-      margin-bottom: 16px;
-    }
-
-    .shell-back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border: 1px solid var(--bd-border, #e0ecf8);
-      border-radius: var(--bd-radius-sm, 8px);
-      background: var(--bd-surface, #ffffff);
-      color: var(--bd-text, #21375e);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .shell-back-btn:hover {
-      background: var(--bd-surface-soft, #f7fbff);
-    }
-
-    .subpage-stub {
-      padding: 24px;
-      background: var(--bd-surface, #ffffff);
-      border: 1px solid var(--bd-border, #e0ecf8);
-      border-radius: var(--bd-radius, 12px);
-    }
-
-    .subpage-stub h1 {
-      margin: 12px 0 6px;
-      font-size: 22px;
-    }
-  </style>
+  <link rel="stylesheet" href="./styles/system.css">
+  <link rel="stylesheet" href="./styles/shell.css">
+  <link rel="stylesheet" href="./pages/home/page.css">
+  <link rel="stylesheet" href="./pages/clients/clients.css">
+  <link rel="stylesheet" href="./pages/orders/page.css">
+  <link rel="stylesheet" href="./pages/tasks/page.css">
+  <script type="module" src="./workspace-app.js"></script>
 </head>
-<body>
-  <div class="app-layout">
-    <div id="sidebar-container"></div>
-    <main id="app-content" class="content-area"></main>
-  </div>
-
-  <script type="module" src="./renderer.js"></script>
-</body>
+<body><div id="app"></div></body>
 </html>

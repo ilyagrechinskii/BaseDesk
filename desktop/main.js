@@ -88,7 +88,6 @@ process.on('unhandledRejection', (reason) => {
 registerAppHandlers({
   ipcMain,
   getMainWindow: () => mainWindow,
-  defaultApiBaseUrl: process.env.BASEDESK_API_URL || 'http://localhost:5000',
 });
 
 app.whenReady().then(() => {
