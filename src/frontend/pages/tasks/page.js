@@ -254,7 +254,7 @@ const TEMPLATE = `
 
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Исполнитель</span>
-            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Выберите сотрудника" autocomplete="off" data-role="field-assignee">
+            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Выберите сотрудника" list="tasks-assignee-options" autocomplete="off" data-role="field-assignee">
             <datalist id="tasks-assignee-options" data-role="assignee-options"></datalist>
           </label>
 
@@ -276,13 +276,11 @@ const TEMPLATE = `
                 <option value="done">Выполнено</option>
               </select>
             </label>
+            <label class="tasks-page__field tasks-page__field--due-date">
+              <span class="tasks-page__field-label">Срок выполнения</span>
+              <input class="tasks-page__input" type="date" data-role="field-due-date">
+            </label>
           </div>
-
-          <label class="tasks-page__field">
-            <span class="tasks-page__field-label">Срок выполнения</span>
-            <input class="tasks-page__input" type="date" data-role="field-due-date">
-          </label>
-
         </div>
         <div class="tasks-page__dialog-footer">
           <button class="tasks-page__button" type="button" data-role="form-cancel">Отмена</button>
@@ -1090,9 +1088,9 @@ export function mountTasksPage(root, { data } = {}) {
     state.formMode = mode;
     state.formTaskId = taskId;
 
-    dialogs.form.classList.toggle('tasks-page__dialog--create', isCreating);
+    dialogs.form.classList.toggle('tasks-page__dialog--edit', !isCreating);
     formFields.title.textContent = isCreating ? 'Новая задача' : 'Редактировать задачу';
-    formFields.submit.textContent = isCreating ? 'Создать задачу' : 'Сохранить';
+    formFields.submit.textContent = isCreating ? 'Создать задачу' : 'Сохранить изменения';
     formFields.titleInput.value = task?.title ?? '';
     formFields.assignee.value = task?.assignee ?? '';
     formFields.priority.value = isCreating ? 'medium' : task?.priority ?? '';
@@ -1102,12 +1100,8 @@ export function mountTasksPage(root, { data } = {}) {
     formFields.titleError.hidden = true;
     formFields.titleInput.setAttribute('aria-invalid', 'false');
 
-    formFields.assignee.removeAttribute('list');
-    if (isCreating) {
-      const assignees = new Set(taskStore.list().map((item) => item.assignee).filter(Boolean));
-      formFields.assigneeOptions.replaceChildren(...Array.from(assignees, (name) => new Option(name, name)));
-      formFields.assignee.setAttribute('list', 'tasks-assignee-options');
-    }
+    const assignees = new Set(taskStore.list().map((item) => item.assignee).filter(Boolean));
+    formFields.assigneeOptions.replaceChildren(...Array.from(assignees, (name) => new Option(name, name)));
 
     dialogs.form.showModal();
     formFields.titleInput.focus();
@@ -1160,8 +1154,10 @@ export function mountTasksPage(root, { data } = {}) {
   listen(root.querySelector('[data-role="form-close"]'), 'click', () => dialogs.form.close());
   listen(root.querySelector('[data-role="form-cancel"]'), 'click', () => dialogs.form.close());
   listen(dialogs.form, 'close', () => {
-    state.formMode = null;
-    state.formTaskId = null;
+    if (!dialogs.form.open) {
+      state.formMode = null;
+      state.formTaskId = null;
+    }
   });
 
   // --- Модальный просмотр задачи ---

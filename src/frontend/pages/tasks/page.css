@@ -980,67 +980,99 @@
   border-top: 1px solid var(--tasks-border);
 }
 
-.tasks-page__dialog--create,
+.tasks-page__dialog--form,
 .tasks-page__dialog--view {
   width: min(400px, calc(100vw - 32px));
   border-radius: var(--tasks-radius-sm);
   background: var(--tasks-surface);
 }
 
-.tasks-page__dialog--create .tasks-page__dialog-header,
-.tasks-page__dialog--create .tasks-page__dialog-footer,
+.tasks-page__dialog--form .tasks-page__dialog-header,
+.tasks-page__dialog--form .tasks-page__dialog-footer,
 .tasks-page__dialog--view .tasks-page__dialog-header,
 .tasks-page__dialog--view .tasks-page__dialog-footer {
   padding: 12px 24px;
   border: 0;
 }
 
-.tasks-page__dialog--create .tasks-page__form-body {
+.tasks-page__dialog--form .tasks-page__form-body {
   gap: 12px;
   padding: 0 24px;
 }
 
-.tasks-page__dialog--create .tasks-page__field {
+.tasks-page__dialog--form .tasks-page__field {
   min-width: 0;
   gap: 4px;
 }
 
-.tasks-page__dialog--create .tasks-page__field-row {
+.tasks-page__dialog--form .tasks-page__field-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tasks-page__dialog--form .tasks-page__field--due-date {
+  grid-column: 1 / -1;
+}
+
+.tasks-page__dialog--edit .tasks-page__field-row {
+  gap: 8px;
+}
+
+@media (min-width: 420px) {
+  .tasks-page__dialog--edit .tasks-page__field-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.15fr);
+  }
+
+  .tasks-page__dialog--edit .tasks-page__field--due-date {
+    grid-column: auto;
+  }
+}
+
+.tasks-page__dialog--edit .tasks-page__field-row :is(input, select) {
+  min-width: 0;
+  padding-inline-end: 4px;
+  font-size: 11px;
+}
+
+.tasks-page__dialog--edit .tasks-page__field--due-date input {
+  padding-inline-start: 5px;
 }
 
 .tasks-page__required {
   color: var(--tasks-danger);
 }
 
-.tasks-page__dialog--create .tasks-page__input,
-.tasks-page__dialog--create .tasks-page__select {
+.tasks-page__dialog--form .tasks-page__input,
+.tasks-page__dialog--form .tasks-page__select {
   height: 36px;
 }
 
-.tasks-page__dialog--create .tasks-page__textarea {
+.tasks-page__dialog--form .tasks-page__textarea {
   min-height: 90px;
 }
 
-.tasks-page__dialog--create .tasks-page__dialog-footer,
+.tasks-page__dialog--form .tasks-page__dialog-footer,
 .tasks-page__dialog--view .tasks-page__dialog-footer {
   padding-top: 18px;
   padding-bottom: 16px;
 }
 
-.tasks-page__dialog--create .tasks-page__dialog-footer button,
+.tasks-page__dialog--form .tasks-page__dialog-footer button,
 .tasks-page__dialog--view .tasks-page__dialog-footer button {
   justify-content: center;
   flex: 1;
   padding-inline: 8px;
 }
 
-.tasks-page__dialog--create .tasks-page__field--priority,
-.tasks-page__dialog--create .tasks-page__field--status {
+.tasks-page__dialog--edit .tasks-page__dialog-footer .tasks-page__button--primary {
+  flex: 1.4;
+}
+
+.tasks-page__dialog--form .tasks-page__field--priority,
+.tasks-page__dialog--form .tasks-page__field--status {
   position: relative;
 }
 
-.tasks-page__dialog--create .tasks-page__field:has(option:checked[value]:not([value=""]))::after {
+.tasks-page__dialog--form .tasks-page__field:has(option:checked[value]:not([value=""]))::after {
   position: absolute;
   inset-inline-start: 12px;
   bottom: 14px;
@@ -1052,7 +1084,7 @@
   content: '';
 }
 
-.tasks-page__dialog--create .tasks-page__field:has(option:checked[value]:not([value=""])) select {
+.tasks-page__dialog--form .tasks-page__field:has(option:checked[value]:not([value=""])) select {
   padding-inline-start: 25px;
 }
 
