@@ -962,14 +962,29 @@
   box-shadow: var(--tasks-focus);
 }
 
-.tasks-page__input[aria-invalid="true"] {
+.tasks-page__field :is(input, select, textarea)[aria-invalid="true"] {
   border-color: var(--tasks-danger);
 }
 
 .tasks-page__field-error {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
   margin: -2px 0 0;
   color: var(--tasks-danger);
   font-size: 12px;
+}
+
+.tasks-page__field-error::before {
+  display: inline-grid;
+  flex: 0 0 12px;
+  height: 12px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tasks-danger);
+  color: #fff;
+  font-size: 9px;
+  content: '!';
 }
 
 .tasks-page__dialog-footer {
@@ -1163,10 +1178,71 @@
   content: '';
 }
 
+.tasks-page__dialog--confirm {
+  width: min(390px, calc(100vw - 32px));
+  border-radius: var(--tasks-radius-sm);
+  background: var(--tasks-surface);
+}
+
+.tasks-page__confirm-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 0;
+}
+
+.tasks-page__confirm-icon {
+  display: grid;
+  flex: 0 0 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bd-danger-soft, #ffe9ea);
+  color: var(--tasks-danger-strong);
+}
+
 .tasks-page__confirm-text {
-  margin: 0;
-  padding: 4px 20px 20px;
+  margin: 4px 0 0;
   color: var(--tasks-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tasks-page__dialog--confirm .tasks-page__dialog-footer {
+  padding: 10px 14px 12px;
+  border: 0;
+}
+
+.tasks-page__dialog--confirm .tasks-page__dialog-footer button {
+  height: 32px;
+}
+
+.tasks-page__button--saving {
+  opacity: 0.6;
+}
+
+.tasks-page__button--saving::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  content: '';
+}
+
+.tasks-page__save-result {
+  position: fixed;
+  z-index: 20;
+  inset-inline-end: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 4px 6px 4px 12px;
+  border-radius: var(--tasks-radius-sm);
+  background: var(--tasks-status-done-bg);
+  color: var(--bd-success-text, #176235);
   font-size: 13px;
 }
 

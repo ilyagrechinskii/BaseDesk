@@ -249,12 +249,14 @@ const TEMPLATE = `
 
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Описание</span>
-            <textarea class="tasks-page__textarea" rows="3" maxlength="4000" placeholder="Подробное описание задачи..." data-role="field-description"></textarea>
+            <textarea class="tasks-page__textarea" rows="3" maxlength="4000" placeholder="Подробное описание задачи..." aria-describedby="tasks-description-error" data-role="field-description"></textarea>
+            <span class="tasks-page__field-error" id="tasks-description-error" hidden></span>
           </label>
 
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Исполнитель</span>
-            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Выберите сотрудника" list="tasks-assignee-options" autocomplete="off" data-role="field-assignee">
+            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Выберите сотрудника" list="tasks-assignee-options" autocomplete="off" aria-describedby="tasks-assignee-error" data-role="field-assignee">
+            <span class="tasks-page__field-error" id="tasks-assignee-error" hidden></span>
             <datalist id="tasks-assignee-options" data-role="assignee-options"></datalist>
           </label>
 
@@ -270,15 +272,17 @@ const TEMPLATE = `
             </label>
             <label class="tasks-page__field tasks-page__field--status">
               <span class="tasks-page__field-label">Статус</span>
-              <select class="tasks-page__select" data-role="field-status">
+              <select class="tasks-page__select" required aria-describedby="tasks-status-error" data-role="field-status">
                 <option value="todo">К выполнению</option>
                 <option value="inProgress">В работе</option>
                 <option value="done">Выполнено</option>
               </select>
+              <span class="tasks-page__field-error" id="tasks-status-error" hidden></span>
             </label>
             <label class="tasks-page__field tasks-page__field--due-date">
               <span class="tasks-page__field-label">Срок выполнения</span>
-              <input class="tasks-page__input" type="date" data-role="field-due-date">
+              <input class="tasks-page__input" type="date" aria-describedby="tasks-date-error" data-role="field-due-date">
+              <span class="tasks-page__field-error" id="tasks-date-error" hidden></span>
             </label>
           </div>
         </div>
@@ -328,16 +332,27 @@ const TEMPLATE = `
       </div>
     </dialog>
 
-    <dialog class="tasks-page__dialog tasks-page__dialog--confirm" data-role="confirm-dialog" aria-labelledby="tasks-confirm-title">
-      <div class="tasks-page__dialog-header">
-        <h2 class="tasks-page__dialog-title" id="tasks-confirm-title">Удалить задачу?</h2>
+    <dialog class="tasks-page__dialog tasks-page__dialog--confirm" role="alertdialog" data-role="confirm-dialog" aria-labelledby="tasks-confirm-title" aria-describedby="tasks-confirm-text">
+      <div class="tasks-page__confirm-content">
+        <span class="tasks-page__confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 9v4m0 3h.01M10.3 4.9 3.2 17a2 2 0 0 0 1.7 3h14.2a2 2 0 0 0 1.7-3L13.7 4.9a2 2 0 0 0-3.4 0z"/></svg></span>
+        <div>
+          <h2 class="tasks-page__dialog-title" id="tasks-confirm-title">Удалить задачу?</h2>
+          <p class="tasks-page__confirm-text" id="tasks-confirm-text" data-role="confirm-text"></p>
+        </div>
       </div>
-      <p class="tasks-page__confirm-text" data-role="confirm-text"></p>
       <div class="tasks-page__dialog-footer">
-        <button class="tasks-page__button" type="button" data-role="confirm-cancel">Отмена</button>
+        <button class="tasks-page__button" type="button" data-role="confirm-cancel" autofocus>Отмена</button>
         <button class="tasks-page__button tasks-page__button--danger" type="button" data-role="confirm-delete">Удалить</button>
       </div>
     </dialog>
+
+    <div class="tasks-page__save-result" data-role="save-result" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+      <span role="status" data-role="save-message"></span>
+      <button class="tasks-page__icon-button" type="button" data-role="save-dismiss" aria-label="Закрыть сообщение">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
   </section>
 `;
 
@@ -415,7 +430,6 @@ export function mountTasksPage(root, { data } = {}) {
     form: root.querySelector('[data-role="form"]'),
     title: root.querySelector('[data-role="form-title"]'),
     titleInput: root.querySelector('[data-role="field-title"]'),
-    titleError: root.querySelector('[data-role="title-error"]'),
     assignee: root.querySelector('[data-role="field-assignee"]'),
     assigneeOptions: root.querySelector('[data-role="assignee-options"]'),
     submit: root.querySelector('[data-role="form-submit"]'),
@@ -435,6 +449,10 @@ export function mountTasksPage(root, { data } = {}) {
   };
 
   const confirmText = root.querySelector('[data-role="confirm-text"]');
+  const saveResult = root.querySelector('[data-role="save-result"]');
+  const saveMessage = root.querySelector('[data-role="save-message"]');
+  const validatedFields = [formFields.titleInput, formFields.description, formFields.assignee, formFields.status, formFields.dueDate];
+  let pendingSave = null;
 
   const cleanups = [];
 
@@ -1090,15 +1108,19 @@ export function mountTasksPage(root, { data } = {}) {
 
     dialogs.form.classList.toggle('tasks-page__dialog--edit', !isCreating);
     formFields.title.textContent = isCreating ? 'Новая задача' : 'Редактировать задачу';
-    formFields.submit.textContent = isCreating ? 'Создать задачу' : 'Сохранить изменения';
+    pendingSave = null;
+    setSaving(false);
+    saveResult.hidden = true;
+    saveMessage.textContent = '';
     formFields.titleInput.value = task?.title ?? '';
     formFields.assignee.value = task?.assignee ?? '';
     formFields.priority.value = isCreating ? 'medium' : task?.priority ?? '';
     formFields.status.value = task?.status ?? 'todo';
     formFields.dueDate.value = task?.dueDate ?? '';
     formFields.description.value = task?.description ?? '';
-    formFields.titleError.hidden = true;
-    formFields.titleInput.setAttribute('aria-invalid', 'false');
+    for (const field of validatedFields) {
+      setFieldError(field, '');
+    }
 
     const assignees = new Set(taskStore.list().map((item) => item.assignee).filter(Boolean));
     formFields.assigneeOptions.replaceChildren(...Array.from(assignees, (name) => new Option(name, name)));
@@ -1107,25 +1129,64 @@ export function mountTasksPage(root, { data } = {}) {
     formFields.titleInput.focus();
   }
 
-  listen(formFields.titleInput, 'input', () => {
-    if (formFields.titleInput.value.trim()) {
-      formFields.titleError.hidden = true;
-      formFields.titleInput.setAttribute('aria-invalid', 'false');
-    }
-  });
+  function setFieldError(field, message) {
+    const error = root.querySelector(`#${field.getAttribute('aria-describedby')}`);
+    error.textContent = message;
+    error.hidden = !message;
+    field.setAttribute('aria-invalid', String(Boolean(message)));
+  }
 
-  listen(formFields.form, 'submit', (event) => {
+  function getFieldError(field) {
+    if (field === formFields.titleInput && !field.value.trim()) {
+      return 'Укажите название задачи.';
+    }
+    if (field.validity.valueMissing) {
+      return 'Выберите статус задачи.';
+    }
+    if (field.maxLength >= 0 && field.value.trim().length > field.maxLength) {
+      return `Не более ${field.maxLength} символов.`;
+    }
+    if (!field.validity.valid) {
+      return 'Укажите корректную дату.';
+    }
+    return '';
+  }
+
+  function setSaving(saving) {
+    formFields.submit.disabled = saving;
+    formFields.submit.classList.toggle('tasks-page__button--saving', saving);
+    formFields.submit.textContent = saving ? 'Сохранение…'
+      : state.formMode === 'add' ? 'Создать задачу' : 'Сохранить изменения';
+  }
+
+  for (const field of validatedFields) {
+    listen(field, 'input', () => {
+      if (field.getAttribute('aria-invalid') === 'true') {
+        setFieldError(field, getFieldError(field));
+      }
+    });
+  }
+
+  listen(formFields.form, 'submit', async (event) => {
     event.preventDefault();
-    const title = formFields.titleInput.value.trim();
-    if (!title) {
-      formFields.titleError.hidden = false;
-      formFields.titleInput.setAttribute('aria-invalid', 'true');
-      formFields.titleInput.focus();
+    if (!dialogs.form.open || pendingSave) {
+      return;
+    }
+    let firstInvalidField;
+    for (const field of validatedFields) {
+      const error = getFieldError(field);
+      setFieldError(field, error);
+      if (error) {
+        firstInvalidField ??= field;
+      }
+    }
+    if (firstInvalidField) {
+      firstInvalidField.focus();
       return;
     }
 
     const payload = {
-      title,
+      title: formFields.titleInput.value.trim(),
       assignee: formFields.assignee.value.trim() || null,
       priority: formFields.priority.value || null,
       status: formFields.status.value,
@@ -1133,21 +1194,33 @@ export function mountTasksPage(root, { data } = {}) {
       description: formFields.description.value.trim() || null,
     };
 
-    if (state.formMode === 'edit' && state.formTaskId) {
-      const task = taskStore.update(state.formTaskId, payload);
-      if (task) {
-        dialogs.form.close();
-        emit('edit', { taskId: task.id });
-        render();
-        restoreFocusIfLost();
-      }
+    const { formMode, formTaskId } = state;
+    const save = Symbol();
+    pendingSave = save;
+    setSaving(true);
+    // Даём браузеру отрисовать состояние сохранения перед записью в mock-хранилище.
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    if (pendingSave !== save || !dialogs.form.open || !dialogs.form.isConnected) {
       return;
     }
 
-    const task = taskStore.add(payload);
+    pendingSave = null;
+    setSaving(false);
+    const task = formMode === 'edit' ? taskStore.update(formTaskId, payload) : taskStore.add(payload);
     dialogs.form.close();
-    emit('add', { taskId: task.id });
+    if (!task) {
+      return;
+    }
+    emit(formMode, { taskId: task.id });
     render();
+    restoreFocusIfLost();
+    saveResult.hidden = false;
+    saveMessage.textContent = 'Данные успешно сохранены';
+  });
+
+  listen(root.querySelector('[data-role="save-dismiss"]'), 'click', () => {
+    saveResult.hidden = true;
+    saveMessage.textContent = '';
     restoreFocusIfLost();
   });
 
@@ -1155,6 +1228,7 @@ export function mountTasksPage(root, { data } = {}) {
   listen(root.querySelector('[data-role="form-cancel"]'), 'click', () => dialogs.form.close());
   listen(dialogs.form, 'close', () => {
     if (!dialogs.form.open) {
+      pendingSave = null;
       state.formMode = null;
       state.formTaskId = null;
     }
@@ -1198,22 +1272,29 @@ export function mountTasksPage(root, { data } = {}) {
       return;
     }
     state.confirmTaskId = taskId;
-    confirmText.textContent = `Удалить задачу «${task.title}»? Это действие нельзя отменить.`;
+    confirmText.textContent = `Вы уверены, что хотите удалить задачу «${task.title}»? Это действие нельзя отменить.`;
     dialogs.confirm.showModal();
   }
 
   listen(root.querySelector('[data-role="confirm-cancel"]'), 'click', () => dialogs.confirm.close());
   listen(root.querySelector('[data-role="confirm-delete"]'), 'click', () => {
+    if (!dialogs.confirm.open) {
+      return;
+    }
     const taskId = state.confirmTaskId;
     dialogs.confirm.close();
-    taskStore.remove(taskId);
+    if (!taskStore.remove(taskId)) {
+      return;
+    }
     state.selectedIds.delete(taskId);
     emit('delete', { taskId });
     render();
     restoreFocusIfLost();
   });
   listen(dialogs.confirm, 'close', () => {
-    state.confirmTaskId = null;
+    if (!dialogs.confirm.open) {
+      state.confirmTaskId = null;
+    }
   });
 
   // При закрытии модалки после удаления/сохранения браузер пытается вернуть фокус на уже
