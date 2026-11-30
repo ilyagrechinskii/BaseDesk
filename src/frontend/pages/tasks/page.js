@@ -25,6 +25,10 @@ function normalizeSearchText(value) {
   return value.normalize().trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+function matchesSearchText(value, query) {
+  return typeof value === 'string' && normalizeSearchText(value).includes(query);
+}
+
 // Статичная разметка без пользовательских данных. Значения задач выводятся только через textContent.
 const TEMPLATE = `
   <section class="tasks-page" aria-labelledby="tasks-page-title">
@@ -74,11 +78,32 @@ const TEMPLATE = `
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4"/></svg>
           <input class="tasks-page__search-input" type="search" placeholder="Поиск задач..." autocomplete="off" data-role="search">
         </label>
-        <button class="tasks-page__button" type="button" disabled title="Появится на следующих этапах">
+        <button class="tasks-page__button" type="button" data-role="filter-toggle" aria-expanded="false" aria-controls="tasks-filter-panel">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg>
           Фильтры
         </button>
       </div>
+      <form class="tasks-page__filter-panel" id="tasks-filter-panel" data-role="filter-panel" aria-label="Фильтры задач" hidden>
+        <label>Статус
+          <select class="tasks-page__select" name="status">
+            <option value="">Все</option>
+            ${Object.entries(STATUS_LABELS).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+          </select>
+        </label>
+        <label>Приоритет
+          <select class="tasks-page__select" name="priority">
+            <option value="">Все</option>
+            ${Object.entries(PRIORITY_LABELS).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+          </select>
+        </label>
+        <label>Исполнитель
+          <input class="tasks-page__input" type="text" name="assignee" autocomplete="off">
+        </label>
+        <label>Срок
+          <input class="tasks-page__input" type="date" name="dueDate">
+        </label>
+        <button class="tasks-page__button" type="reset">Сбросить</button>
+      </form>
     </div>
 
     <div class="tasks-page__card" data-role="table-view">
@@ -290,6 +315,7 @@ export function mountTasksPage(root, { data } = {}) {
   const taskStore = createTaskStore(data?.tasks);
   const state = {
     query: '',
+    filters: {},
     page: 1,
     view: 'table',
     selectedIds: new Set(),
@@ -318,6 +344,8 @@ export function mountTasksPage(root, { data } = {}) {
     summary: root.querySelector('[data-role="summary"]'),
     pagination: root.querySelector('[data-role="pagination"]'),
     search: root.querySelector('[data-role="search"]'),
+    filterToggle: root.querySelector('[data-role="filter-toggle"]'),
+    filterPanel: root.querySelector('[data-role="filter-panel"]'),
     selectAll: root.querySelector('[data-role="select-all"]'),
     menu: root.querySelector('[data-role="menu"]'),
     add: root.querySelector('[data-role="add"]'),
@@ -379,13 +407,18 @@ export function mountTasksPage(root, { data } = {}) {
 
   function getFilteredTasks() {
     const tasks = taskStore.list();
-    const { query } = state;
-    if (!query) {
-      return tasks;
-    }
+    const { query, filters: { status, priority, assignee, dueDate } } = state;
     return tasks.filter((task) =>
-      [task.title, task.assignee].some((value) => typeof value === 'string' && normalizeSearchText(value).includes(query)),
+      (!status || task.status === status) &&
+      (!priority || task.priority === priority) &&
+      (!dueDate || task.dueDate === dueDate) &&
+      (!assignee || matchesSearchText(task.assignee, assignee)) &&
+      (!query || matchesSearchText(task.title, query) || matchesSearchText(task.assignee, query)),
     );
+  }
+
+  function hasActiveFilters() {
+    return Object.values(state.filters).some(Boolean);
   }
 
   function render() {
@@ -438,12 +471,12 @@ export function mountTasksPage(root, { data } = {}) {
   }
 
   function renderEmptyState() {
-    const isSearching = state.query !== '';
-    elements.emptyTitle.textContent = isSearching ? 'Ничего не найдено' : 'Задач пока нет';
-    elements.emptyText.textContent = isSearching
-      ? 'Попробуйте изменить запрос поиска.'
+    const isNarrowed = hasActiveFilters() || state.query !== '';
+    elements.emptyTitle.textContent = isNarrowed ? 'Ничего не найдено' : 'Задач пока нет';
+    elements.emptyText.textContent = isNarrowed
+      ? 'Попробуйте изменить запрос поиска или фильтры.'
       : 'Создайте первую задачу, чтобы начать работу.';
-    elements.emptyAdd.hidden = isSearching;
+    elements.emptyAdd.hidden = isNarrowed;
   }
 
   function renderSelectAll(visible) {
@@ -457,7 +490,9 @@ export function mountTasksPage(root, { data } = {}) {
       createPageButton('«', 'Первая страница', 1, state.page === 1),
       createPageButton('‹', 'Предыдущая страница', state.page - 1, state.page === 1),
     ];
-    for (let number = 1; number <= pageCount; number += 1) {
+    const firstPage = Math.max(1, Math.min(state.page - 2, pageCount - 4));
+    const lastPage = Math.min(firstPage + 4, pageCount);
+    for (let number = firstPage; number <= lastPage; number += 1) {
       const button = createPageButton(String(number), `Страница ${number}`, number, false);
       if (number === state.page) {
         button.classList.add('tasks-page__page-button--active');
@@ -577,7 +612,7 @@ export function mountTasksPage(root, { data } = {}) {
       if (tasksForStatus.length === 0) {
         const placeholder = document.createElement('p');
         placeholder.className = 'tasks-page__column-empty';
-        placeholder.textContent = state.query ? 'Ничего не найдено' : 'Задач пока нет';
+        placeholder.textContent = state.query || hasActiveFilters() ? 'Ничего не найдено' : 'Задач пока нет';
         body.replaceChildren(placeholder);
       } else {
         body.replaceChildren(...tasksForStatus.map(createKanbanCard));
@@ -842,6 +877,25 @@ export function mountTasksPage(root, { data } = {}) {
 
   listen(elements.search, 'input', () => {
     state.query = normalizeSearchText(elements.search.value);
+    state.page = 1;
+    render();
+  });
+
+  listen(elements.filterToggle, 'click', () => {
+    elements.filterPanel.hidden = !elements.filterPanel.hidden;
+    elements.filterToggle.setAttribute('aria-expanded', String(!elements.filterPanel.hidden));
+  });
+
+  listen(elements.filterPanel, 'submit', (event) => event.preventDefault());
+  listen(elements.filterPanel, 'input', () => {
+    const filters = Object.fromEntries(new FormData(elements.filterPanel));
+    filters.assignee = normalizeSearchText(filters.assignee);
+    state.filters = filters;
+    state.page = 1;
+    render();
+  });
+  listen(elements.filterPanel, 'reset', () => {
+    state.filters = {};
     state.page = 1;
     render();
   });
