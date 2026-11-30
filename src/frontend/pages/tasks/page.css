@@ -306,7 +306,7 @@
 }
 
 .tasks-page__cell {
-  height: 56px;
+  height: 49px;
   padding: 0 12px;
   border-bottom: 1px solid var(--tasks-border);
   text-align: left;
@@ -315,7 +315,8 @@
 }
 
 .tasks-page__table thead .tasks-page__cell {
-  height: 44px;
+  height: 36px;
+  background: var(--tasks-surface-soft);
   color: var(--tasks-text-muted);
   font-size: 12px;
   font-weight: 500;
@@ -324,6 +325,10 @@
 .tasks-page__cell--check {
   width: 48px;
   padding-left: 20px;
+}
+
+.tasks-page__cell--task-heading {
+  width: 30%;
 }
 
 .tasks-page__cell--title {
@@ -394,6 +399,11 @@
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
+}
+
+.tasks-page__table .tasks-page__badge {
+  height: 28px;
+  border-radius: var(--tasks-radius-sm);
 }
 
 .tasks-page__badge--priority-high {

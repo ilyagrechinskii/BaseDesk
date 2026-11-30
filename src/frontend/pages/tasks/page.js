@@ -86,7 +86,7 @@ const TEMPLATE = `
               <th class="tasks-page__cell tasks-page__cell--check" scope="col">
                 <input class="tasks-page__checkbox" type="checkbox" data-role="select-all" aria-label="Выбрать все задачи на странице">
               </th>
-              <th class="tasks-page__cell" scope="col">Название</th>
+              <th class="tasks-page__cell tasks-page__cell--task-heading" scope="col">Задача</th>
               <th class="tasks-page__cell" scope="col">Исполнитель</th>
               <th class="tasks-page__cell" scope="col">Приоритет</th>
               <th class="tasks-page__cell" scope="col">Срок</th>
