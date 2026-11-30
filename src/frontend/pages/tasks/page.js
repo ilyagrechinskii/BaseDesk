@@ -805,6 +805,16 @@ export function mountTasksPage(root, { data } = {}) {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const weeks = Math.ceil((leadingDays + daysInMonth) / 7);
     const today = new Date().toDateString();
+    const tasksByDate = new Map();
+    for (const task of getFilteredTasks()) {
+      if (!task.dueDate) {
+        continue;
+      }
+      if (!tasksByDate.has(task.dueDate)) {
+        tasksByDate.set(task.dueDate, []);
+      }
+      tasksByDate.get(task.dueDate).push(task);
+    }
     const rows = [];
 
     for (let week = 0; week < weeks; week += 1) {
@@ -815,7 +825,8 @@ export function mountTasksPage(root, { data } = {}) {
         const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const cell = row.insertCell();
         cell.dataset.date = dateKey;
-        cell.classList.toggle('tasks-page__calendar-day--outside', date.getMonth() !== month);
+        const isOutsideMonth = date.getMonth() !== month;
+        cell.classList.toggle('tasks-page__calendar-day--outside', isOutsideMonth);
 
         const number = document.createElement('time');
         number.className = 'tasks-page__calendar-day-number';
@@ -825,6 +836,21 @@ export function mountTasksPage(root, { data } = {}) {
           number.setAttribute('aria-current', 'date');
         }
         cell.append(number);
+        const tasks = tasksByDate.get(dateKey);
+        if (!isOutsideMonth && tasks) {
+          const list = document.createElement('ul');
+          list.className = 'tasks-page__calendar-tasks';
+          for (const task of tasks) {
+            const item = document.createElement('li');
+            item.dataset.taskId = task.id;
+            const button = createTaskTitleButton(task.title);
+            button.classList.add('tasks-page__calendar-task', `tasks-page__calendar-task--${task.status}`);
+            button.title = task.title;
+            item.append(button);
+            list.append(item);
+          }
+          cell.append(list);
+        }
       }
       rows.push(row);
     }

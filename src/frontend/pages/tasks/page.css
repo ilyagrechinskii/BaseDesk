@@ -448,17 +448,20 @@
   color: #6b7896;
 }
 
-.tasks-page__badge--status-todo {
+.tasks-page__badge--status-todo,
+.tasks-page__calendar-task--todo {
   background: var(--tasks-status-todo-bg);
   color: var(--tasks-status-todo-text);
 }
 
-.tasks-page__badge--status-inProgress {
+.tasks-page__badge--status-inProgress,
+.tasks-page__calendar-task--inProgress {
   background: var(--tasks-status-inprogress-bg);
   color: var(--tasks-status-inprogress-text);
 }
 
-.tasks-page__badge--status-done {
+.tasks-page__badge--status-done,
+.tasks-page__calendar-task--done {
   background: var(--tasks-status-done-bg);
   color: var(--tasks-status-done-text);
 }
@@ -841,6 +844,37 @@
   border-radius: 50%;
   background: var(--tasks-primary);
   color: #fff;
+}
+
+.tasks-page__calendar-tasks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks-page__calendar-tasks .tasks-page__calendar-task {
+  display: block;
+  width: 100%;
+  padding: 6px 7px;
+  overflow: hidden;
+  border-radius: var(--tasks-radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks-page__calendar-task::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
 }
 
 /* Модальные окна */
