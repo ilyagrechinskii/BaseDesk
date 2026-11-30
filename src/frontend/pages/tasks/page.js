@@ -193,6 +193,7 @@ const TEMPLATE = `
         </button>
         <button class="tasks-page__button" type="button" data-role="calendar-today">Сегодня</button>
         <h2 class="tasks-page__calendar-month" id="tasks-calendar-month" data-role="calendar-month" aria-live="polite"></h2>
+        <svg class="tasks-page__calendar-month-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </div>
       <div class="tasks-page__calendar-wrap">
         <table class="tasks-page__calendar" aria-labelledby="tasks-calendar-month">
@@ -281,7 +282,11 @@ const TEMPLATE = `
             </label>
             <label class="tasks-page__field tasks-page__field--due-date">
               <span class="tasks-page__field-label">Срок выполнения</span>
-              <input class="tasks-page__input" type="date" aria-describedby="tasks-date-error" data-role="field-due-date">
+              <span class="tasks-page__date-control">
+                <input class="tasks-page__input" type="date" aria-describedby="tasks-date-error" data-role="field-due-date" data-empty>
+                <span class="tasks-page__date-placeholder" aria-hidden="true">Выберите дату</span>
+                <svg class="tasks-page__date-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>
+              </span>
               <span class="tasks-page__field-error" id="tasks-date-error" hidden></span>
             </label>
           </div>
@@ -906,8 +911,13 @@ export function mountTasksPage(root, { data } = {}) {
     elements.menu.hidden = false;
     const pageRect = page.getBoundingClientRect();
     const triggerRect = trigger.getBoundingClientRect();
-    elements.menu.style.top = `${triggerRect.bottom - pageRect.top + 6}px`;
-    elements.menu.style.right = `${pageRect.right - triggerRect.right}px`;
+    const gap = 4;
+    const opensAbove = triggerRect.bottom + gap + elements.menu.offsetHeight > document.documentElement.clientHeight
+      && triggerRect.top >= elements.menu.offsetHeight + gap;
+    const top = opensAbove ? triggerRect.top - elements.menu.offsetHeight - gap : triggerRect.bottom + gap;
+    const right = Math.min(triggerRect.right + 36, document.documentElement.clientWidth - 8);
+    elements.menu.style.top = `${top - pageRect.top}px`;
+    elements.menu.style.right = `${pageRect.right - right}px`;
 
     getMenuItems()[0].focus();
   }
@@ -1117,6 +1127,7 @@ export function mountTasksPage(root, { data } = {}) {
     formFields.priority.value = isCreating ? 'medium' : task?.priority ?? '';
     formFields.status.value = task?.status ?? 'todo';
     formFields.dueDate.value = task?.dueDate ?? '';
+    updateDatePlaceholder();
     formFields.description.value = task?.description ?? '';
     for (const field of validatedFields) {
       setFieldError(field, '');
@@ -1135,6 +1146,13 @@ export function mountTasksPage(root, { data } = {}) {
     error.hidden = !message;
     field.setAttribute('aria-invalid', String(Boolean(message)));
   }
+
+  function updateDatePlaceholder() {
+    const { dueDate } = formFields;
+    dueDate.toggleAttribute('data-empty', !dueDate.value && !dueDate.validity.badInput);
+  }
+
+  listen(formFields.dueDate, 'input', updateDatePlaceholder);
 
   function getFieldError(field) {
     if (field === formFields.titleInput && !field.value.trim()) {
