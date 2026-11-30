@@ -21,6 +21,10 @@ const PRIORITY_LABELS = {
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+function normalizeSearchText(value) {
+  return value.normalize().trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 // Статичная разметка без пользовательских данных. Значения задач выводятся только через textContent.
 const TEMPLATE = `
   <section class="tasks-page" aria-labelledby="tasks-page-title">
@@ -375,12 +379,12 @@ export function mountTasksPage(root, { data } = {}) {
 
   function getFilteredTasks() {
     const tasks = taskStore.list();
-    const query = state.query.trim().toLowerCase();
+    const { query } = state;
     if (!query) {
       return tasks;
     }
     return tasks.filter((task) =>
-      [task.title, task.assignee].some((value) => typeof value === 'string' && value.toLowerCase().includes(query)),
+      [task.title, task.assignee].some((value) => typeof value === 'string' && normalizeSearchText(value).includes(query)),
     );
   }
 
@@ -434,12 +438,12 @@ export function mountTasksPage(root, { data } = {}) {
   }
 
   function renderEmptyState() {
-    const hasTasks = taskStore.list().length > 0;
-    elements.emptyTitle.textContent = hasTasks ? 'Ничего не найдено' : 'Задач пока нет';
-    elements.emptyText.textContent = hasTasks
+    const isSearching = state.query !== '';
+    elements.emptyTitle.textContent = isSearching ? 'Ничего не найдено' : 'Задач пока нет';
+    elements.emptyText.textContent = isSearching
       ? 'Попробуйте изменить запрос поиска.'
       : 'Создайте первую задачу, чтобы начать работу.';
-    elements.emptyAdd.hidden = hasTasks;
+    elements.emptyAdd.hidden = isSearching;
   }
 
   function renderSelectAll(visible) {
@@ -573,7 +577,7 @@ export function mountTasksPage(root, { data } = {}) {
       if (tasksForStatus.length === 0) {
         const placeholder = document.createElement('p');
         placeholder.className = 'tasks-page__column-empty';
-        placeholder.textContent = state.query.trim() ? 'Ничего не найдено' : 'Задач пока нет';
+        placeholder.textContent = state.query ? 'Ничего не найдено' : 'Задач пока нет';
         body.replaceChildren(placeholder);
       } else {
         body.replaceChildren(...tasksForStatus.map(createKanbanCard));
@@ -837,7 +841,7 @@ export function mountTasksPage(root, { data } = {}) {
   });
 
   listen(elements.search, 'input', () => {
-    state.query = elements.search.value;
+    state.query = normalizeSearchText(elements.search.value);
     state.page = 1;
     render();
   });
