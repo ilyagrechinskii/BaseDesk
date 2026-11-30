@@ -1,6 +1,8 @@
 // Экран «Задачи»: табличное представление и Kanban на общем mock-массиве задач.
 // Импорт модуля ничего не монтирует: страницу запускает preview.js или оболочка приложения.
 
+import { createTaskStore } from './task-store.js';
+
 const PAGE_SIZE = 8;
 
 const STATUS_LABELS = {
@@ -281,9 +283,8 @@ const TEMPLATE = `
  * @returns {() => void} функция очистки: снимает обработчики и очищает root.
  */
 export function mountTasksPage(root, { data } = {}) {
+  const taskStore = createTaskStore(data?.tasks);
   const state = {
-    // Копия, чтобы изменения в памяти страницы не трогали исходные данные.
-    tasks: Array.isArray(data?.tasks) ? data.tasks.map((task) => ({ ...task })) : [],
     query: '',
     page: 1,
     view: 'table',
@@ -372,23 +373,13 @@ export function mountTasksPage(root, { data } = {}) {
     page.dispatchEvent(new CustomEvent(`tasks-page:${name}`, { bubbles: true, detail }));
   }
 
-  function createTaskId() {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return crypto.randomUUID();
-    }
-    return `task-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  }
-
-  function findTask(taskId) {
-    return state.tasks.find((task) => task.id === taskId);
-  }
-
   function getFilteredTasks() {
+    const tasks = taskStore.list();
     const query = state.query.trim().toLowerCase();
     if (!query) {
-      return state.tasks;
+      return tasks;
     }
-    return state.tasks.filter((task) =>
+    return tasks.filter((task) =>
       [task.title, task.assignee].some((value) => typeof value === 'string' && value.toLowerCase().includes(query)),
     );
   }
@@ -443,7 +434,7 @@ export function mountTasksPage(root, { data } = {}) {
   }
 
   function renderEmptyState() {
-    const hasTasks = state.tasks.length > 0;
+    const hasTasks = taskStore.list().length > 0;
     elements.emptyTitle.textContent = hasTasks ? 'Ничего не найдено' : 'Задач пока нет';
     elements.emptyText.textContent = hasTasks
       ? 'Попробуйте изменить запрос поиска.'
@@ -677,9 +668,9 @@ export function mountTasksPage(root, { data } = {}) {
       clearColumnHighlight();
       const taskId = event.dataTransfer.getData('text/plain') || state.draggingTaskId;
       state.draggingTaskId = null;
-      const task = findTask(taskId);
+      const task = taskStore.find(taskId);
       if (task && task.status !== status) {
-        task.status = status;
+        taskStore.update(taskId, { status });
         emit('status-change', { taskId, status });
         renderKanban();
       }
@@ -736,7 +727,7 @@ export function mountTasksPage(root, { data } = {}) {
   }
 
   function runMenuAction(action, taskId) {
-    const task = findTask(taskId);
+    const task = taskStore.find(taskId);
     if (!task) {
       return;
     }
@@ -858,7 +849,7 @@ export function mountTasksPage(root, { data } = {}) {
   // --- Модальная форма добавления / редактирования ---
 
   function openFormDialog(mode, taskId = null) {
-    const task = taskId ? findTask(taskId) : null;
+    const task = taskId ? taskStore.find(taskId) : null;
     state.formMode = mode;
     state.formTaskId = taskId;
 
@@ -896,9 +887,8 @@ export function mountTasksPage(root, { data } = {}) {
     };
 
     if (state.formMode === 'edit' && state.formTaskId) {
-      const task = findTask(state.formTaskId);
+      const task = taskStore.update(state.formTaskId, payload);
       if (task) {
-        Object.assign(task, payload, { updatedAt: new Date().toISOString() });
         dialogs.form.close();
         emit('edit', { taskId: task.id });
         render();
@@ -907,16 +897,7 @@ export function mountTasksPage(root, { data } = {}) {
       return;
     }
 
-    const now = new Date().toISOString();
-    const task = {
-      id: createTaskId(),
-      organizationId: null,
-      clientId: null,
-      createdAt: now,
-      updatedAt: now,
-      ...payload,
-    };
-    state.tasks.push(task);
+    const task = taskStore.add(payload);
     dialogs.form.close();
     emit('add', { taskId: task.id });
     render();
@@ -933,7 +914,7 @@ export function mountTasksPage(root, { data } = {}) {
   // --- Модальный просмотр задачи ---
 
   function openViewDialog(taskId) {
-    const task = findTask(taskId);
+    const task = taskStore.find(taskId);
     if (!task) {
       return;
     }
@@ -961,7 +942,7 @@ export function mountTasksPage(root, { data } = {}) {
   // --- Подтверждение удаления ---
 
   function openConfirmDialog(taskId) {
-    const task = findTask(taskId);
+    const task = taskStore.find(taskId);
     if (!task) {
       return;
     }
@@ -974,7 +955,7 @@ export function mountTasksPage(root, { data } = {}) {
   listen(root.querySelector('[data-role="confirm-delete"]'), 'click', () => {
     const taskId = state.confirmTaskId;
     dialogs.confirm.close();
-    state.tasks = state.tasks.filter((item) => item.id !== taskId);
+    taskStore.remove(taskId);
     state.selectedIds.delete(taskId);
     emit('delete', { taskId });
     render();
