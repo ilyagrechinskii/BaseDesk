@@ -12,6 +12,35 @@ using Backend.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Backend.Contracts.Tasks;
 using Backend.Domain.Tasks;
+using Microsoft.Extensions.Hosting;
+using Serilog;
+
+Log.Logger = new LoggerConfiguration()
+    .ReadFrom.Configuration(new ConfigurationBuilder()
+        .SetBasePath(Directory.GetCurrentDirectory())
+        .AddJsonFile("appsettings.json", optional: false)
+        .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production"}.json", optional: true)
+        .AddUserSecrets<Program>(optional: true)
+        .AddEnvironmentVariables()
+        .Build())
+    .CreateLogger();
+
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
+    builder.Host.UseSerilog();   // <-- ключева€ строка
+
+    // ... остальна€ регистраци€ сервисов
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Host terminated unexpectedly");
+    throw;
+}
+finally
+{
+    Log.CloseAndFlush();
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,7 +56,39 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
+var isDevelopment = builder.Environment.IsDevelopment();
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options
+        .UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+        .UseAsyncSeeding(async (context, _, ct) =>
+        {
+            // —идинг только в Development. «ащита на случай,
+            // если миграции примен€т в другом окружении (например, вручную).
+            if (!isDevelopment) return;
+
+            await DevelopmentSeeder.SeedAsync((AppDbContext)context, ct);
+        }));
+
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    if (pending.Count > 0)
+    {
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        logger.LogInformation("ѕримен€ютс€ миграции: {Migrations}", string.Join(", ", pending));
+        await db.Database.MigrateAsync();
+    }
+    else
+    {
+        await DevelopmentSeeder.SeedAsync(db);
+    }
+}
 
 app.UseExceptionHandler();
 
