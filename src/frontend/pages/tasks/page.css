@@ -1,21 +1,20 @@
 /*
  * Стили экрана «Задачи». Все правила ограничены корнем .tasks-page.
- * Локальные переменные --tasks-* временные: после появления общих токенов --bd-* в styles/
- * повторяющиеся значения переносятся туда по согласованию с Натальей.
+ * Автономный просмотр использует резервные значения там, где оболочка не задала токены --bd-*.
  */
 
 .tasks-page {
-  --tasks-text: #1b2559;
-  --tasks-text-muted: #7c88a6;
+  --tasks-text: var(--bd-text, #1b2559);
+  --tasks-text-muted: var(--bd-text-muted, #7c88a6);
   --tasks-text-soft: #a3aec7;
-  --tasks-surface: #ffffff;
-  --tasks-surface-soft: #f7f9fd;
-  --tasks-border: #e7ecf5;
-  --tasks-primary: #2f6bff;
-  --tasks-primary-soft: #e8f0ff;
-  --tasks-ai: #7b3ff2;
-  --tasks-radius: 12px;
-  --tasks-radius-sm: 8px;
+  --tasks-surface: var(--bd-surface, #ffffff);
+  --tasks-surface-soft: var(--bd-surface-soft, #f7f9fd);
+  --tasks-border: var(--bd-border, #e7ecf5);
+  --tasks-primary: var(--bd-primary, #2f6bff);
+  --tasks-primary-soft: var(--bd-primary-soft, #e8f0ff);
+  --tasks-ai: var(--bd-ai, #7b3ff2);
+  --tasks-radius: var(--bd-radius, 12px);
+  --tasks-radius-sm: var(--bd-radius-sm, 8px);
   --tasks-shadow: 0 1px 2px rgba(27, 37, 89, 0.04), 0 8px 24px rgba(27, 37, 89, 0.06);
   --tasks-focus: 0 0 0 3px rgba(47, 107, 255, 0.25);
   --tasks-danger: #e5484d;
@@ -32,9 +31,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
   color: var(--tasks-text);
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--bd-font-family, "Inter", "Segoe UI", system-ui, sans-serif);
   font-size: 14px;
   line-height: 1.4;
 }
@@ -118,6 +117,11 @@
   gap: 12px;
 }
 
+.tasks-page__header-actions .tasks-page__button,
+.tasks-page__header-actions .tasks-page__icon-button--bordered {
+  height: 44px;
+}
+
 /* Кнопки */
 
 .tasks-page__button {
@@ -157,6 +161,7 @@
 
 .tasks-page__button--ai {
   color: var(--tasks-ai);
+  border-color: var(--bd-ai-soft, #eee6ff);
 }
 
 .tasks-page__icon-button {
@@ -200,6 +205,10 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding: 9px 14px;
+  border: 1px solid var(--tasks-border);
+  border-radius: var(--tasks-radius-sm);
+  background: var(--tasks-surface-soft);
 }
 
 .tasks-page__views,
@@ -238,7 +247,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 260px;
+  width: 282px;
+  max-width: 100%;
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--tasks-border);

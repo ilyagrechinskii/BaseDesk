@@ -6,17 +6,22 @@
   <title>Задачи — BaseDesk (preview)</title>
   <link rel="stylesheet" href="./page.css">
   <style>
-    /* Только для автономного просмотра: фон и отступы области контента вместо будущей оболочки. */
+    /* Обрамление автономного просмотра. */
     .tasks-preview {
       margin: 0;
       min-height: 100vh;
-      background: #f4f7fc;
+      padding: clamp(12px, 2.35vw, 30px);
+      box-sizing: border-box;
+      background: var(--bd-background, #f2f7fc);
     }
 
     .tasks-preview__content {
-      max-width: 1200px;
+      max-width: var(--bd-content-max-width, 1200px);
       margin: 0 auto;
-      padding: 32px 24px;
+      padding: 14px;
+      border: 1px solid var(--bd-border, #e7ecf5);
+      border-radius: var(--bd-radius-sm, 8px);
+      background: var(--bd-surface-soft, #f7f9fd);
     }
   </style>
   <script type="module" src="./preview.js"></script>
