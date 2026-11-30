@@ -242,18 +242,24 @@ const TEMPLATE = `
         </div>
         <div class="tasks-page__form-body">
           <label class="tasks-page__field">
-            <span class="tasks-page__field-label">Название</span>
-            <input class="tasks-page__input" type="text" maxlength="200" required data-role="field-title">
+            <span class="tasks-page__field-label">Название задачи <span class="tasks-page__required" aria-hidden="true">*</span></span>
+            <input class="tasks-page__input" type="text" maxlength="200" placeholder="Например, Подготовить презентацию" required aria-describedby="tasks-title-error" data-role="field-title">
+            <span class="tasks-page__field-error" id="tasks-title-error" data-role="title-error" hidden>Укажите название задачи.</span>
           </label>
-          <p class="tasks-page__field-error" data-role="title-error" hidden>Укажите название задачи.</p>
+
+          <label class="tasks-page__field">
+            <span class="tasks-page__field-label">Описание</span>
+            <textarea class="tasks-page__textarea" rows="3" maxlength="4000" placeholder="Подробное описание задачи..." data-role="field-description"></textarea>
+          </label>
 
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Исполнитель</span>
-            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Не назначен" data-role="field-assignee">
+            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Выберите сотрудника" autocomplete="off" data-role="field-assignee">
+            <datalist id="tasks-assignee-options" data-role="assignee-options"></datalist>
           </label>
 
           <div class="tasks-page__field-row">
-            <label class="tasks-page__field">
+            <label class="tasks-page__field tasks-page__field--priority">
               <span class="tasks-page__field-label">Приоритет</span>
               <select class="tasks-page__select" data-role="field-priority">
                 <option value="">Не указан</option>
@@ -262,7 +268,7 @@ const TEMPLATE = `
                 <option value="high">Высокий</option>
               </select>
             </label>
-            <label class="tasks-page__field">
+            <label class="tasks-page__field tasks-page__field--status">
               <span class="tasks-page__field-label">Статус</span>
               <select class="tasks-page__select" data-role="field-status">
                 <option value="todo">К выполнению</option>
@@ -273,14 +279,10 @@ const TEMPLATE = `
           </div>
 
           <label class="tasks-page__field">
-            <span class="tasks-page__field-label">Срок</span>
+            <span class="tasks-page__field-label">Срок выполнения</span>
             <input class="tasks-page__input" type="date" data-role="field-due-date">
           </label>
 
-          <label class="tasks-page__field">
-            <span class="tasks-page__field-label">Описание</span>
-            <textarea class="tasks-page__textarea" rows="3" maxlength="4000" placeholder="Необязательно" data-role="field-description"></textarea>
-          </label>
         </div>
         <div class="tasks-page__dialog-footer">
           <button class="tasks-page__button" type="button" data-role="form-cancel">Отмена</button>
@@ -413,6 +415,8 @@ export function mountTasksPage(root, { data } = {}) {
     titleInput: root.querySelector('[data-role="field-title"]'),
     titleError: root.querySelector('[data-role="title-error"]'),
     assignee: root.querySelector('[data-role="field-assignee"]'),
+    assigneeOptions: root.querySelector('[data-role="assignee-options"]'),
+    submit: root.querySelector('[data-role="form-submit"]'),
     priority: root.querySelector('[data-role="field-priority"]'),
     status: root.querySelector('[data-role="field-status"]'),
     dueDate: root.querySelector('[data-role="field-due-date"]'),
@@ -1078,22 +1082,39 @@ export function mountTasksPage(root, { data } = {}) {
 
   function openFormDialog(mode, taskId = null) {
     const task = taskId ? taskStore.find(taskId) : null;
+    const isCreating = mode === 'add';
     state.formMode = mode;
     state.formTaskId = taskId;
 
-    formFields.title.textContent = mode === 'edit' ? 'Редактировать задачу' : 'Новая задача';
+    dialogs.form.classList.toggle('tasks-page__dialog--create', isCreating);
+    formFields.title.textContent = isCreating ? 'Новая задача' : 'Редактировать задачу';
+    formFields.submit.textContent = isCreating ? 'Создать задачу' : 'Сохранить';
     formFields.titleInput.value = task?.title ?? '';
     formFields.assignee.value = task?.assignee ?? '';
-    formFields.priority.value = task?.priority ?? '';
+    formFields.priority.value = isCreating ? 'medium' : task?.priority ?? '';
     formFields.status.value = task?.status ?? 'todo';
     formFields.dueDate.value = task?.dueDate ?? '';
     formFields.description.value = task?.description ?? '';
     formFields.titleError.hidden = true;
     formFields.titleInput.setAttribute('aria-invalid', 'false');
 
+    formFields.assignee.removeAttribute('list');
+    if (isCreating) {
+      const assignees = new Set(taskStore.list().map((item) => item.assignee).filter(Boolean));
+      formFields.assigneeOptions.replaceChildren(...Array.from(assignees, (name) => new Option(name, name)));
+      formFields.assignee.setAttribute('list', 'tasks-assignee-options');
+    }
+
     dialogs.form.showModal();
     formFields.titleInput.focus();
   }
+
+  listen(formFields.titleInput, 'input', () => {
+    if (formFields.titleInput.value.trim()) {
+      formFields.titleError.hidden = true;
+      formFields.titleInput.setAttribute('aria-invalid', 'false');
+    }
+  });
 
   listen(formFields.form, 'submit', (event) => {
     event.preventDefault();

@@ -980,6 +980,93 @@
   border-top: 1px solid var(--tasks-border);
 }
 
+.tasks-page__dialog--create {
+  width: min(400px, calc(100vw - 32px));
+  border-radius: var(--tasks-radius-sm);
+  background: var(--tasks-surface);
+}
+
+.tasks-page__dialog--create .tasks-page__dialog-header,
+.tasks-page__dialog--create .tasks-page__dialog-footer {
+  padding: 12px 24px;
+  border: 0;
+}
+
+.tasks-page__dialog--create .tasks-page__form-body {
+  gap: 12px;
+  padding: 0 24px;
+}
+
+.tasks-page__dialog--create .tasks-page__field {
+  min-width: 0;
+  gap: 4px;
+}
+
+.tasks-page__dialog--create .tasks-page__field-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tasks-page__required {
+  color: var(--tasks-danger);
+}
+
+.tasks-page__dialog--create .tasks-page__input,
+.tasks-page__dialog--create .tasks-page__select {
+  height: 36px;
+}
+
+.tasks-page__dialog--create .tasks-page__textarea {
+  min-height: 90px;
+}
+
+.tasks-page__dialog--create .tasks-page__dialog-footer {
+  padding-top: 18px;
+  padding-bottom: 16px;
+}
+
+.tasks-page__dialog--create .tasks-page__dialog-footer button {
+  justify-content: center;
+  flex: 1;
+  padding-inline: 8px;
+}
+
+.tasks-page__dialog--create .tasks-page__field--priority,
+.tasks-page__dialog--create .tasks-page__field--status {
+  position: relative;
+}
+
+.tasks-page__dialog--create .tasks-page__field:has(option:checked[value]:not([value=""]))::after {
+  position: absolute;
+  inset-inline-start: 12px;
+  bottom: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tasks-option-dot, var(--tasks-text-muted));
+  pointer-events: none;
+  content: '';
+}
+
+.tasks-page__dialog--create .tasks-page__field:has(option:checked[value]:not([value=""])) select {
+  padding-inline-start: 25px;
+}
+
+.tasks-page__field:has(option:checked:is([value="medium"], [value="inProgress"])) {
+  --tasks-option-dot: var(--tasks-status-inprogress-text);
+}
+
+.tasks-page__field:has(option:checked[value="todo"]) {
+  --tasks-option-dot: var(--tasks-primary);
+}
+
+.tasks-page__field:has(option:checked[value="high"]) {
+  --tasks-option-dot: var(--tasks-danger);
+}
+
+.tasks-page__field:has(option:checked[value="done"]) {
+  --tasks-option-dot: var(--tasks-status-done-text);
+}
+
 .tasks-page__button--danger {
   border-color: var(--tasks-danger);
   background: var(--tasks-danger);
