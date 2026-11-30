@@ -146,12 +146,11 @@ const TEMPLATE = `
     <div class="tasks-page__board" data-role="board" hidden>
       <div class="tasks-page__column tasks-page__column--todo" data-status="todo">
         <header class="tasks-page__column-header">
-          <span class="tasks-page__column-title">
-            К выполнению
-            <span class="tasks-page__column-count" data-role="count-todo">0</span>
-          </span>
+          <h2 class="tasks-page__column-title" id="tasks-column-todo">К выполнению</h2>
+          <span class="tasks-page__column-count" data-role="count-todo">0</span>
+          <svg class="tasks-page__column-dots" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
         </header>
-        <div class="tasks-page__column-body" data-role="column-body-todo" data-status="todo"></div>
+        <div class="tasks-page__column-body" role="region" aria-labelledby="tasks-column-todo" tabindex="0" data-role="column-body-todo" data-status="todo"></div>
         <button class="tasks-page__column-add" type="button" data-role="column-add" data-status="todo">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           Добавить задачу
@@ -159,12 +158,11 @@ const TEMPLATE = `
       </div>
       <div class="tasks-page__column tasks-page__column--inProgress" data-status="inProgress">
         <header class="tasks-page__column-header">
-          <span class="tasks-page__column-title">
-            В работе
-            <span class="tasks-page__column-count" data-role="count-inProgress">0</span>
-          </span>
+          <h2 class="tasks-page__column-title" id="tasks-column-in-progress">В работе</h2>
+          <span class="tasks-page__column-count" data-role="count-inProgress">0</span>
+          <svg class="tasks-page__column-dots" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
         </header>
-        <div class="tasks-page__column-body" data-role="column-body-inProgress" data-status="inProgress"></div>
+        <div class="tasks-page__column-body" role="region" aria-labelledby="tasks-column-in-progress" tabindex="0" data-role="column-body-inProgress" data-status="inProgress"></div>
         <button class="tasks-page__column-add" type="button" data-role="column-add" data-status="inProgress">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           Добавить задачу
@@ -172,12 +170,11 @@ const TEMPLATE = `
       </div>
       <div class="tasks-page__column tasks-page__column--done" data-status="done">
         <header class="tasks-page__column-header">
-          <span class="tasks-page__column-title">
-            Выполнено
-            <span class="tasks-page__column-count" data-role="count-done">0</span>
-          </span>
+          <h2 class="tasks-page__column-title" id="tasks-column-done">Выполнено</h2>
+          <span class="tasks-page__column-count" data-role="count-done">0</span>
+          <svg class="tasks-page__column-dots" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
         </header>
-        <div class="tasks-page__column-body" data-role="column-body-done" data-status="done"></div>
+        <div class="tasks-page__column-body" role="region" aria-labelledby="tasks-column-done" tabindex="0" data-role="column-body-done" data-status="done"></div>
         <button class="tasks-page__column-add" type="button" data-role="column-add" data-status="done">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           Добавить задачу
@@ -660,12 +657,8 @@ export function mountTasksPage(root, { data } = {}) {
 
     card.append(head, meta);
 
-    const priorityLabel = PRIORITY_LABELS[task.priority];
-    if (priorityLabel) {
-      const badge = document.createElement('span');
-      badge.className = `tasks-page__badge tasks-page__badge--priority-${task.priority}`;
-      badge.textContent = priorityLabel;
-      card.append(badge);
+    if (PRIORITY_LABELS[task.priority]) {
+      card.append(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`));
     }
 
     return card;
@@ -883,6 +876,9 @@ export function mountTasksPage(root, { data } = {}) {
 
   listen(window, 'resize', () => closeMenu({ restoreFocus: false }));
   listen(elements.tableWrap, 'scroll', () => closeMenu({ restoreFocus: false }));
+  for (const body of Object.values(elements.columnBody)) {
+    listen(body, 'scroll', () => closeMenu({ restoreFocus: false }));
+  }
 
   // --- Таблица: выбор строк, поиск, пагинация ---
 

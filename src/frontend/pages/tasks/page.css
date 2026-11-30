@@ -589,30 +589,31 @@
 .tasks-page__board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
+  gap: 10px;
 }
 
 .tasks-page__column {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--tasks-border);
-  border-radius: var(--tasks-radius);
-  background: var(--tasks-surface-soft);
+  height: clamp(360px, 70dvh, 500px);
+  border-radius: var(--tasks-radius-sm);
+  background: color-mix(in srgb, var(--tasks-column-tint) 50%, var(--tasks-surface-soft));
   overflow: hidden;
 }
 
 .tasks-page__column-header {
-  padding: 14px 16px;
-  font-size: 13px;
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 16px;
 }
 
 .tasks-page__column-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .tasks-page__column-count {
@@ -623,35 +624,54 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
+  background: color-mix(in srgb, currentColor 8%, var(--tasks-column-tint));
   font-size: 11px;
+  font-weight: 700;
 }
 
-.tasks-page__column--todo .tasks-page__column-header,
-.tasks-page__column--todo .tasks-page__column-add {
-  background: var(--tasks-status-todo-bg);
-  color: var(--tasks-status-todo-text);
+.tasks-page .tasks-page__column-dots {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  stroke: none;
 }
 
-.tasks-page__column--inProgress .tasks-page__column-header,
-.tasks-page__column--inProgress .tasks-page__column-add {
-  background: var(--tasks-status-inprogress-bg);
-  color: var(--tasks-status-inprogress-text);
+.tasks-page__column--todo {
+  --tasks-column-tint: var(--tasks-status-todo-bg);
+  --tasks-column-accent: var(--tasks-status-todo-text);
 }
 
-.tasks-page__column--done .tasks-page__column-header,
-.tasks-page__column--done .tasks-page__column-add {
-  background: var(--tasks-status-done-bg);
-  color: var(--tasks-status-done-text);
+.tasks-page__column--inProgress {
+  --tasks-column-tint: var(--tasks-status-inprogress-bg);
+  --tasks-column-accent: var(--tasks-status-inprogress-text);
+}
+
+.tasks-page__column--done {
+  --tasks-column-tint: var(--tasks-status-done-bg);
+  --tasks-column-accent: var(--tasks-status-done-text);
+}
+
+.tasks-page__column-header,
+.tasks-page__column-add {
+  flex-shrink: 0;
+  background: var(--tasks-column-tint);
+  color: var(--tasks-column-accent);
 }
 
 .tasks-page__column-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
-  min-height: 90px;
-  padding: 4px 12px 12px;
+  min-height: 0;
+  padding: 7px 10px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.tasks-page__column-body:focus-visible {
+  outline: 2px solid var(--tasks-column-accent);
+  outline-offset: -2px;
 }
 
 .tasks-page__column-body--over {
@@ -662,7 +682,7 @@
 
 .tasks-page__column-empty {
   margin: 16px 0;
-  color: var(--tasks-text-soft);
+  color: var(--tasks-text-muted);
   font-size: 12px;
   text-align: center;
 }
@@ -670,12 +690,13 @@
 .tasks-page__kanban-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--tasks-border);
+  align-items: flex-start;
+  flex-shrink: 0;
+  gap: 7px;
+  padding: 9px 10px 9px 14px;
+  border: 1px solid var(--tasks-surface-soft);
   border-radius: var(--tasks-radius-sm);
   background: var(--tasks-surface);
-  box-shadow: var(--tasks-shadow);
   cursor: grab;
 }
 
@@ -685,16 +706,23 @@
 
 .tasks-page__kanban-card-head {
   display: flex;
+  width: 100%;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
+.tasks-page__kanban-card-head .tasks-page__actions-button {
+  flex-shrink: 0;
+}
+
 .tasks-page__kanban-card-title {
+  min-width: 0;
   margin: 0;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .tasks-page__kanban-card-meta {
@@ -721,7 +749,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin: 0 12px 12px;
+  margin: 2px 10px 10px;
   padding: 10px;
   border: 0;
   border-radius: var(--tasks-radius-sm);
