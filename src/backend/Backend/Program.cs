@@ -15,6 +15,8 @@ using Backend.Domain.Tasks;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 
+var builder = WebApplication.CreateBuilder(args);
+
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(new ConfigurationBuilder()
         .SetBasePath(Directory.GetCurrentDirectory())
@@ -27,10 +29,8 @@ Log.Logger = new LoggerConfiguration()
 
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
-    builder.Host.UseSerilog();   // <-- ключевая строка
-
-    // ... остальная регистрация сервисов
+    //var builder = WebApplication.CreateBuilder(args);
+    builder.Host.UseSerilog();
 }
 catch (Exception ex)
 {
@@ -41,8 +41,6 @@ finally
 {
     Log.CloseAndFlush();
 }
-
-var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
