@@ -325,7 +325,7 @@ export function mountTasksPage(root, { data } = {}) {
     selectedIds: new Set(),
     menuTaskId: null,
     menuTrigger: null,
-    draggingTaskId: null,
+    draggedCard: null,
     formMode: null,
     formTaskId: null,
     viewTaskId: null,
@@ -428,6 +428,9 @@ export function mountTasksPage(root, { data } = {}) {
   }
 
   function render() {
+    if (state.draggedCard) {
+      clearDrag();
+    }
     closeMenu({ restoreFocus: false });
     if (state.view === 'kanban') {
       renderKanban();
@@ -674,7 +677,9 @@ export function mountTasksPage(root, { data } = {}) {
     return item;
   }
 
-  function clearColumnHighlight() {
+  function clearDrag() {
+    state.draggedCard?.classList.remove('tasks-page__kanban-card--dragging');
+    state.draggedCard = null;
     for (const status of STATUS_ORDER) {
       elements.columnBody[status].classList.remove('tasks-page__column-body--over');
     }
@@ -682,48 +687,57 @@ export function mountTasksPage(root, { data } = {}) {
 
   listen(elements.board, 'dragstart', (event) => {
     const card = event.target.closest('.tasks-page__kanban-card');
-    if (!card) {
+    if (!card || !event.dataTransfer) {
       return;
     }
-    state.draggingTaskId = card.dataset.taskId;
+    clearDrag();
+    closeMenu({ restoreFocus: false });
+    state.draggedCard = card;
     card.classList.add('tasks-page__kanban-card--dragging');
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', card.dataset.taskId);
   });
 
-  listen(elements.board, 'dragend', (event) => {
-    event.target.closest('.tasks-page__kanban-card')?.classList.remove('tasks-page__kanban-card--dragging');
-    state.draggingTaskId = null;
-    clearColumnHighlight();
-  });
+  listen(elements.board, 'dragend', clearDrag);
 
   for (const status of STATUS_ORDER) {
     const body = elements.columnBody[status];
-    listen(body, 'dragover', (event) => {
-      if (!state.draggingTaskId) {
+    const column = body.parentElement;
+    listen(column, 'dragover', (event) => {
+      if (!state.draggedCard || !event.dataTransfer) {
         return;
       }
       event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      body.classList.add('tasks-page__column-body--over');
+      const canMove = state.draggedCard.closest('.tasks-page__column').dataset.status !== status;
+      event.dataTransfer.dropEffect = canMove ? 'move' : 'none';
+      body.classList.toggle('tasks-page__column-body--over', canMove);
     });
-    listen(body, 'dragleave', (event) => {
-      if (!body.contains(event.relatedTarget)) {
+    listen(column, 'dragleave', (event) => {
+      if (!column.contains(event.relatedTarget)) {
         body.classList.remove('tasks-page__column-body--over');
       }
     });
-    listen(body, 'drop', (event) => {
+    listen(column, 'drop', (event) => {
+      const taskId = state.draggedCard?.dataset.taskId;
+      if (!taskId || !event.dataTransfer) {
+        return;
+      }
       event.preventDefault();
-      clearColumnHighlight();
-      const taskId = event.dataTransfer.getData('text/plain') || state.draggingTaskId;
-      state.draggingTaskId = null;
-      const task = taskStore.find(taskId);
-      if (task && task.status !== status) {
-        taskStore.update(taskId, { status });
-        emit('status-change', { taskId, status });
-        renderKanban();
+      clearDrag();
+      if (event.dataTransfer.getData('text/plain') === taskId) {
+        changeTaskStatus(taskId, status);
       }
     });
+  }
+
+  function changeTaskStatus(taskId, status) {
+    const task = taskStore.find(taskId);
+    if (!task || task.status === status) {
+      return;
+    }
+    taskStore.update(taskId, { status });
+    emit('status-change', { taskId, status });
+    render();
   }
 
   listen(elements.board, 'click', (event) => {
@@ -805,10 +819,8 @@ export function mountTasksPage(root, { data } = {}) {
       openFormDialog('edit', taskId);
     } else if (action === 'delete') {
       openConfirmDialog(taskId);
-    } else if (action === 'set-status' && status !== task.status) {
-      taskStore.update(taskId, { status });
-      emit('status-change', { taskId, status });
-      render();
+    } else if (action === 'set-status') {
+      changeTaskStatus(taskId, status);
       restoreFocusIfLost();
     }
   }
