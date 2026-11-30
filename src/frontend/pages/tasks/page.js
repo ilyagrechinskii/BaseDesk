@@ -293,13 +293,21 @@ const TEMPLATE = `
 
     <dialog class="tasks-page__dialog tasks-page__dialog--view" data-role="view-dialog" aria-labelledby="tasks-view-title">
       <div class="tasks-page__dialog-header">
-        <h2 class="tasks-page__dialog-title" id="tasks-view-title" data-role="view-title"></h2>
+        <h2 class="tasks-page__dialog-title" id="tasks-view-title">Просмотр задачи</h2>
         <button class="tasks-page__icon-button" type="button" data-role="view-close" aria-label="Закрыть">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
       <dl class="tasks-page__view-list">
-        <div class="tasks-page__view-row">
+        <div class="tasks-page__view-row tasks-page__view-row--full">
+          <dt>Название задачи</dt>
+          <dd data-role="view-title"></dd>
+        </div>
+        <div class="tasks-page__view-row tasks-page__view-row--full tasks-page__view-row--description">
+          <dt>Описание</dt>
+          <dd data-role="view-description"></dd>
+        </div>
+        <div class="tasks-page__view-row tasks-page__view-row--full">
           <dt>Исполнитель</dt>
           <dd data-role="view-assignee"></dd>
         </div>
@@ -308,16 +316,12 @@ const TEMPLATE = `
           <dd data-role="view-priority"></dd>
         </div>
         <div class="tasks-page__view-row">
-          <dt>Срок</dt>
-          <dd data-role="view-due-date"></dd>
-        </div>
-        <div class="tasks-page__view-row">
           <dt>Статус</dt>
           <dd data-role="view-status"></dd>
         </div>
-        <div class="tasks-page__view-row tasks-page__view-row--description">
-          <dt>Описание</dt>
-          <dd data-role="view-description"></dd>
+        <div class="tasks-page__view-row tasks-page__view-row--full">
+          <dt>Срок выполнения</dt>
+          <dd data-role="view-due-date"></dd>
         </div>
       </dl>
       <div class="tasks-page__dialog-footer">
@@ -1170,9 +1174,9 @@ export function mountTasksPage(root, { data } = {}) {
     state.viewTaskId = taskId;
     viewFields.title.textContent = task.title;
     viewFields.assignee.textContent = task.assignee || '—';
-    viewFields.priority.textContent = PRIORITY_LABELS[task.priority] || '—';
+    viewFields.priority.replaceChildren(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`));
     viewFields.dueDate.textContent = formatDate(task.dueDate);
-    viewFields.status.textContent = STATUS_LABELS[task.status];
+    viewFields.status.replaceChildren(createBadge(STATUS_LABELS[task.status], `status-${task.status}`));
     viewFields.description.textContent = task.description || '—';
     dialogs.view.showModal();
   }
@@ -1185,7 +1189,9 @@ export function mountTasksPage(root, { data } = {}) {
     openFormDialog('edit', taskId);
   });
   listen(dialogs.view, 'close', () => {
-    state.viewTaskId = null;
+    if (!dialogs.view.open) {
+      state.viewTaskId = null;
+    }
   });
 
   // --- Подтверждение удаления ---

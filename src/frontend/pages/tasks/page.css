@@ -980,14 +980,17 @@
   border-top: 1px solid var(--tasks-border);
 }
 
-.tasks-page__dialog--create {
+.tasks-page__dialog--create,
+.tasks-page__dialog--view {
   width: min(400px, calc(100vw - 32px));
   border-radius: var(--tasks-radius-sm);
   background: var(--tasks-surface);
 }
 
 .tasks-page__dialog--create .tasks-page__dialog-header,
-.tasks-page__dialog--create .tasks-page__dialog-footer {
+.tasks-page__dialog--create .tasks-page__dialog-footer,
+.tasks-page__dialog--view .tasks-page__dialog-header,
+.tasks-page__dialog--view .tasks-page__dialog-footer {
   padding: 12px 24px;
   border: 0;
 }
@@ -1019,12 +1022,14 @@
   min-height: 90px;
 }
 
-.tasks-page__dialog--create .tasks-page__dialog-footer {
+.tasks-page__dialog--create .tasks-page__dialog-footer,
+.tasks-page__dialog--view .tasks-page__dialog-footer {
   padding-top: 18px;
   padding-bottom: 16px;
 }
 
-.tasks-page__dialog--create .tasks-page__dialog-footer button {
+.tasks-page__dialog--create .tasks-page__dialog-footer button,
+.tasks-page__dialog--view .tasks-page__dialog-footer button {
   justify-content: center;
   flex: 1;
   padding-inline: 8px;
@@ -1079,42 +1084,51 @@
 }
 
 .tasks-page__view-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
   margin: 0;
-  padding: 18px 20px;
+  padding: 0 24px;
+  max-height: 60vh;
+  overflow-y: auto;
 }
 
 .tasks-page__view-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  min-width: 0;
   font-size: 13px;
+}
+
+.tasks-page__view-row--full {
+  grid-column: 1 / -1;
 }
 
 .tasks-page__view-row dt {
   color: var(--tasks-text-muted);
+  font-size: 12px;
 }
 
 .tasks-page__view-row dd {
-  margin: 0;
-  max-width: 60%;
-  text-align: right;
-  font-weight: 600;
-}
-
-.tasks-page__view-row--description {
-  flex-direction: column;
-  text-align: left;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .tasks-page__view-row--description dd {
-  max-width: 100%;
-  text-align: left;
-  font-weight: 400;
-  color: var(--tasks-text);
   white-space: pre-wrap;
+}
+
+.tasks-page__view-row .tasks-page__badge {
+  height: auto;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+}
+
+.tasks-page__view-row .tasks-page__badge::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
 }
 
 .tasks-page__confirm-text {
