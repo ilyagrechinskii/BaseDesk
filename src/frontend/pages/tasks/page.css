@@ -355,6 +355,14 @@
   white-space: normal;
 }
 
+.tasks-page__task-title-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
 .tasks-page__cell--muted {
   color: var(--tasks-text-muted);
 }

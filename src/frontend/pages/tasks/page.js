@@ -67,7 +67,7 @@ const TEMPLATE = `
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11v11H8zM5 8v11h11"/></svg>
           Канбан
         </button>
-        <button class="tasks-page__view" type="button" aria-pressed="false" disabled title="Появится на следующих этапах">
+        <button class="tasks-page__view" type="button" data-role="view-calendar" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>
           Календарь
         </button>
@@ -185,19 +185,26 @@ const TEMPLATE = `
       </div>
     </div>
 
+    <section data-role="calendar-view" aria-label="Календарь задач" hidden></section>
+
     <div class="tasks-page__menu" role="menu" aria-label="Действия с задачей" data-role="menu" hidden>
-      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="view">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-        Просмотреть
-      </button>
       <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="edit">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>
         Редактировать
+      </button>
+      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 8 4-8 4-8-4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg>
+        Изменить статус
       </button>
       <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="delete">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>
         Удалить
       </button>
+      ${STATUS_ORDER.map((status) => `
+        <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="set-status" data-status="${status}" hidden>
+          ${STATUS_LABELS[status]}
+        </button>
+      `).join('')}
     </div>
 
     <dialog class="tasks-page__dialog tasks-page__dialog--form" data-role="form-dialog" aria-labelledby="tasks-form-title">
@@ -334,6 +341,7 @@ export function mountTasksPage(root, { data } = {}) {
   const elements = {
     card: root.querySelector('[data-role="table-view"]'),
     board: root.querySelector('[data-role="board"]'),
+    calendar: root.querySelector('[data-role="calendar-view"]'),
     rows: root.querySelector('[data-role="rows"]'),
     tableWrap: root.querySelector('[data-role="table-wrap"]'),
     empty: root.querySelector('[data-role="empty"]'),
@@ -352,6 +360,7 @@ export function mountTasksPage(root, { data } = {}) {
     back: root.querySelector('[data-role="back"]'),
     viewTableButton: root.querySelector('[data-role="view-table"]'),
     viewKanbanButton: root.querySelector('[data-role="view-kanban"]'),
+    viewCalendarButton: root.querySelector('[data-role="view-calendar"]'),
     columnBody: {
       todo: root.querySelector('[data-role="column-body-todo"]'),
       inProgress: root.querySelector('[data-role="column-body-inProgress"]'),
@@ -425,7 +434,7 @@ export function mountTasksPage(root, { data } = {}) {
     closeMenu({ restoreFocus: false });
     if (state.view === 'kanban') {
       renderKanban();
-    } else {
+    } else if (state.view === 'table') {
       renderTable();
     }
   }
@@ -436,12 +445,12 @@ export function mountTasksPage(root, { data } = {}) {
     }
     state.view = view;
     state.page = 1;
-    elements.card.hidden = view !== 'table';
-    elements.board.hidden = view !== 'kanban';
-    elements.viewTableButton.classList.toggle('tasks-page__view--active', view === 'table');
-    elements.viewTableButton.setAttribute('aria-pressed', String(view === 'table'));
-    elements.viewKanbanButton.classList.toggle('tasks-page__view--active', view === 'kanban');
-    elements.viewKanbanButton.setAttribute('aria-pressed', String(view === 'kanban'));
+    for (const [name, button, panel] of views) {
+      const active = name === view;
+      panel.hidden = !active;
+      button.classList.toggle('tasks-page__view--active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
     render();
   }
 
@@ -535,7 +544,7 @@ export function mountTasksPage(root, { data } = {}) {
 
     row.append(
       createCell(checkbox, 'tasks-page__cell--check'),
-      createCell(task.title, 'tasks-page__cell--title'),
+      createCell(createTaskTitleButton(task.title), 'tasks-page__cell--title'),
       createCell(task.assignee || '—', 'tasks-page__cell--muted'),
       createCell(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`), 'tasks-page__cell--muted'),
       createCell(formatDate(task.dueDate), 'tasks-page__cell--muted'),
@@ -543,6 +552,14 @@ export function mountTasksPage(root, { data } = {}) {
       createCell(actions, 'tasks-page__cell--actions'),
     );
     return row;
+  }
+
+  function createTaskTitleButton(title) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tasks-page__task-title-button';
+    button.textContent = title;
+    return button;
   }
 
   function createCell(content, modifier) {
@@ -631,7 +648,7 @@ export function mountTasksPage(root, { data } = {}) {
     head.className = 'tasks-page__kanban-card-head';
     const title = document.createElement('h3');
     title.className = 'tasks-page__kanban-card-title';
-    title.textContent = task.title;
+    title.append(createTaskTitleButton(task.title));
     head.append(title, createMenuTrigger(task));
 
     const meta = document.createElement('div');
@@ -725,8 +742,14 @@ export function mountTasksPage(root, { data } = {}) {
     }
   });
 
-  listen(elements.viewTableButton, 'click', () => switchView('table'));
-  listen(elements.viewKanbanButton, 'click', () => switchView('kanban'));
+  const views = [
+    ['table', elements.viewTableButton, elements.card],
+    ['kanban', elements.viewKanbanButton, elements.board],
+    ['calendar', elements.viewCalendarButton, elements.calendar],
+  ];
+  for (const [name, button] of views) {
+    listen(button, 'click', () => switchView(name));
+  }
 
   // --- Меню действий (общее для таблицы и Kanban) ---
 
@@ -736,6 +759,7 @@ export function mountTasksPage(root, { data } = {}) {
     state.menuTrigger = trigger;
     trigger.setAttribute('aria-expanded', 'true');
 
+    showMenuActions();
     elements.menu.hidden = false;
     const pageRect = page.getBoundingClientRect();
     const triggerRect = trigger.getBoundingClientRect();
@@ -762,34 +786,55 @@ export function mountTasksPage(root, { data } = {}) {
   }
 
   function getMenuItems() {
-    return [...elements.menu.querySelectorAll('[role="menuitem"]')];
+    return [...elements.menu.querySelectorAll('[role="menuitem"]:not([hidden])')];
   }
 
-  function runMenuAction(action, taskId) {
+  function showMenuActions(task) {
+    elements.menu.setAttribute('aria-label', task ? 'Изменить статус' : 'Действия с задачей');
+    for (const item of elements.menu.querySelectorAll('[data-action]')) {
+      item.hidden = item.dataset.action === 'set-status' ? !task || item.dataset.status === task.status : Boolean(task);
+    }
+  }
+
+  function runMenuAction(action, taskId, status) {
     const task = taskStore.find(taskId);
     if (!task) {
       return;
     }
+    if (action === 'status') {
+      showMenuActions(task);
+      getMenuItems()[0].focus();
+      return;
+    }
+
     closeMenu();
-    if (action === 'view') {
-      openViewDialog(taskId);
-    } else if (action === 'edit') {
+    if (action === 'edit') {
       openFormDialog('edit', taskId);
     } else if (action === 'delete') {
       openConfirmDialog(taskId);
+    } else if (action === 'set-status' && status !== task.status) {
+      taskStore.update(taskId, { status });
+      emit('status-change', { taskId, status });
+      render();
+      restoreFocusIfLost();
     }
   }
 
   listen(page, 'click', (event) => {
     const trigger = event.target.closest('[data-role="open-menu"]');
-    if (!trigger) {
-      return;
-    }
-    const host = trigger.closest('[data-task-id]');
+    const host = event.target.closest('[data-task-id]');
     if (!host) {
       return;
     }
     const { taskId } = host.dataset;
+    if (!trigger) {
+      if (!event.target.closest('input')) {
+        closeMenu({ restoreFocus: false });
+        host.querySelector('.tasks-page__task-title-button').focus();
+        openViewDialog(taskId);
+      }
+      return;
+    }
     if (state.menuTaskId === taskId) {
       closeMenu();
     } else {
@@ -800,7 +845,7 @@ export function mountTasksPage(root, { data } = {}) {
   listen(elements.menu, 'click', (event) => {
     const item = event.target.closest('[data-action]');
     if (item) {
-      runMenuAction(item.dataset.action, state.menuTaskId);
+      runMenuAction(item.dataset.action, state.menuTaskId, item.dataset.status);
     }
   });
 
@@ -816,7 +861,12 @@ export function mountTasksPage(root, { data } = {}) {
       items[event.key === 'Home' ? 0 : items.length - 1].focus();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      closeMenu();
+      if (document.activeElement?.dataset.action === 'set-status') {
+        showMenuActions();
+        elements.menu.querySelector('[data-action="status"]').focus();
+      } else {
+        closeMenu();
+      }
     } else if (event.key === 'Tab') {
       closeMenu({ restoreFocus: false });
     }
