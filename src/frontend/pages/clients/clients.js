@@ -277,7 +277,17 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
         '<label class="bd-field">Заметки<textarea class="bd-input" name="notes" maxlength="2000" placeholder="Дополнительная информация о клиенте…">' + esc(client?.notes) + '</textarea></label>',
       validate(values) {
         const errors = {};
-        if (!String(values.get('name') ?? '').trim()) errors.name = 'Введите имя или название компании.';
+        const name = String(values.get('name') ?? '').trim();
+        const phone = String(values.get('phone') ?? '').trim();
+        const email = String(values.get('email') ?? '').trim();
+        if (!name) errors.name = 'Введите имя или название компании.';
+        else if (name.length < 2) errors.name = 'Введите минимум два символа.';
+        if (phone && (phone.replace(/\D/g, '').length < 10 || !/^[+\d\s()-]+$/.test(phone))) {
+          errors.phone = 'Введите корректный номер телефона.';
+        }
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          errors.email = 'Введите корректный адрес электронной почты.';
+        }
         return errors;
       },
       async onSubmit(values, signal) {
@@ -305,7 +315,7 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
           title: 'Просмотр клиента',
           content: '<dl class="bd-details">' + [
             ['Имя или название компании', client.name], ['Телефон', client.phone],
-            ['Электронная почта', client.email], ['Заметки', client.notes],
+            ['Электронная почта', client.email], ['Клиент с', client.since ?? client.createdAt?.slice(0, 4)], ['Заметки', client.notes],
           ].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + esc(value || '—') + '</dd></div>').join('') + '</dl>',
           submitLabel: 'Редактировать',
           onSubmit: () => () => editRecord(client),
