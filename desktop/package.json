@@ -8,6 +8,7 @@
   "scripts": {
     "start": "electron .",
     "test:api": "electron test/api-smoke.cjs",
+    "test:deadlines": "node --test test/deadlines.test.mjs",
     "build:win": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {

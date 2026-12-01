@@ -1,0 +1,9 @@
+bin/
+obj/
+Logs/
+*.log
+.env
+.env.*
+appsettings.Local.json
+appsettings.*.Local.json
+*.user

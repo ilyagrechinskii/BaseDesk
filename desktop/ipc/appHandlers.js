@@ -1,6 +1,7 @@
-const { app } = require('electron');
+const { app, Notification } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { basedeskApiUrl } = require('../package.json');
 
 function isTrustedFrame(event, getMainWindow) {
   const mainWindow = getMainWindow();
@@ -14,8 +15,9 @@ function registerAppHandlers({ ipcMain, getMainWindow, frontend }) {
   const config = import(pathToFileURL(path.join(frontend, 'api-config.mjs')).href);
   const transport = import(pathToFileURL(path.join(frontend, 'api-transport.mjs')).href);
   const pending = new Map();
+  const notifications = new Set();
   async function base() {
-    return (await config).apiBaseUrl(process.env.BASEDESK_API_URL);
+    return (await config).apiBaseUrl(process.env.BASEDESK_API_URL ?? basedeskApiUrl);
   }
   ipcMain.on('backend:cancel', (event, id) => {
     if (isTrustedFrame(event, getMainWindow)) pending.get(id)?.abort();
@@ -54,7 +56,9 @@ function registerAppHandlers({ ipcMain, getMainWindow, frontend }) {
     return {
       apiBaseUrl: await base(),
       transport: 'http-json',
-      useBackend: process.env.BASEDESK_USE_BACKEND === '1',
+      useBackend: process.env.BASEDESK_USE_BACKEND === undefined
+        ? Boolean(basedeskApiUrl)
+        : process.env.BASEDESK_USE_BACKEND === '1',
     };
   });
 
@@ -70,6 +74,40 @@ function registerAppHandlers({ ipcMain, getMainWindow, frontend }) {
     } catch (error) {
       return { reachable: false, status: error.status ?? null, baseUrl, error: error.message };
     }
+  });
+
+  ipcMain.handle('tasks:notify-deadline', (event, title, deadline) => {
+    if (!isTrustedFrame(event, getMainWindow)) throw new Error('Untrusted IPC sender');
+    if (typeof title !== 'string' || title.length > 200 || typeof deadline !== 'string'
+      || deadline.length > 64 || !Notification.isSupported()) return false;
+
+    return new Promise(resolve => {
+      const notification = new Notification({ title: 'До срока задачи остались сутки', body: title + '\n' + deadline });
+      notifications.add(notification);
+      const forget = () => notifications.delete(notification);
+      const timeout = setTimeout(() => {
+        forget();
+        resolve(false);
+      }, 5000);
+      notification.once('show', () => {
+        clearTimeout(timeout);
+        resolve(true);
+      });
+      notification.once('failed', () => {
+        clearTimeout(timeout);
+        forget();
+        resolve(false);
+      });
+      notification.once('close', forget);
+      notification.once('click', () => {
+        forget();
+        const window = getMainWindow();
+        if (!window || window.isDestroyed()) return;
+        if (window.isMinimized()) window.restore();
+        window.focus();
+      });
+      notification.show();
+    });
   });
 }
 

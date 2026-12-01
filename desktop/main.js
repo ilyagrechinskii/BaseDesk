@@ -2,6 +2,9 @@ const { app, BrowserWindow, ipcMain, net, protocol } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { registerAppHandlers } = require('./ipc/appHandlers');
+const { build } = require('./package.json');
+
+if (process.platform === 'win32') app.setAppUserModelId(build?.appId ?? 'io.basedesk.desktop');
 
 const frontend = app.isPackaged
   ? path.join(process.resourcesPath, 'frontend')
@@ -24,7 +27,7 @@ function createWindow() {
     title: 'BaseDesk',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true,
+      contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false,
     }
   });
 

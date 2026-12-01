@@ -1,8 +1,8 @@
-// Экран «Задачи»: таблица, Канбан и календарь для локальных данных и API.
-// Импорт модуля ничего не монтирует: страницу запускает preview.js или оболочка приложения.
+// Экран «Задачи»: таблица, канбан и календарь для данных рабочего пространства.
 
 import { escapeHtml as esc, icon } from '../../components/ui.js';
 import { createTaskStore } from './task-store.js';
+import { deadlineDate, formatDeadline, localDate, localTime } from '../../task-deadlines.mjs';
 
 const PAGE_SIZE = 8;
 
@@ -20,7 +20,6 @@ const PRIORITY_LABELS = {
   low: 'Низкий',
 };
 
-const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function normalizeSearchText(value) {
   return value.normalize().trim().replace(/\s+/g, ' ').toLowerCase();
@@ -52,7 +51,7 @@ const TEMPLATE = `
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l1.8 4.7L16.5 9.5l-4.7 1.8L10 16l-1.8-4.7L3.5 9.5l4.7-1.8zM18 14l.9 2.1 2.1.9-2.1.9L18 20l-.9-2.1-2.1-.9 2.1-.9z"/></svg>
           ИИ
         </button>
-        <button class="tasks-page__icon-button tasks-page__icon-button--bordered" type="button" disabled aria-label="Уведомления" title="Появится на следующих этапах">
+        <button class="tasks-page__icon-button tasks-page__icon-button--bordered" type="button" data-role="notifications" aria-label="Уведомления" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
         </button>
       </div>
@@ -264,6 +263,11 @@ const TEMPLATE = `
               <span class="tasks-page__field-error" id="tasks-date-error" hidden></span>
             </label>
           </div>
+          <label class="tasks-page__field">
+            <span class="tasks-page__field-label">Время выполнения</span>
+            <input class="tasks-page__input" type="time" aria-describedby="tasks-time-error" data-role="field-due-time">
+            <span class="tasks-page__field-error" id="tasks-time-error" hidden></span>
+          </label>
         </div>
         <div class="tasks-page__dialog-footer">
           <button class="tasks-page__button" type="button" data-role="form-cancel">Отмена</button>
@@ -279,7 +283,8 @@ const TEMPLATE = `
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-      <dl class="tasks-page__view-list">
+      <p class="tasks-page__message" data-role="view-message" role="status" hidden></p>
+      <dl class="tasks-page__view-list" data-role="view-details" hidden>
         <div class="tasks-page__view-row tasks-page__view-row--full">
           <dt>Название задачи</dt>
           <dd data-role="view-title"></dd>
@@ -307,7 +312,8 @@ const TEMPLATE = `
       </dl>
       <div class="tasks-page__dialog-footer">
         <button class="tasks-page__button" type="button" data-role="view-close-secondary">Закрыть</button>
-        <button class="tasks-page__button tasks-page__button--primary" type="button" data-role="view-edit">Редактировать</button>
+        <button class="tasks-page__button" type="button" data-role="view-retry" hidden>Повторить запрос</button>
+        <button class="tasks-page__button tasks-page__button--primary" type="button" data-role="view-edit" disabled>Редактировать</button>
       </div>
     </dialog>
 
@@ -345,11 +351,11 @@ const TEMPLATE = `
 /**
  * Монтирует экран задач в переданный root.
  * @param {HTMLElement} root — область контента, которой управляет страница.
- * @param {{ data?: { tasks?: Array<object> } }} options — mock-данные или DTO из API.
+ * @param {object} options — адаптер API рабочего пространства и обработчики навигации.
  * @returns {() => void} функция очистки: снимает обработчики и очищает root.
  */
-export function mountTasksPage(root, { data, records, onBack } = {}) {
-  const taskStore = createTaskStore(data?.tasks);
+export function mountTasksPage(root, { records, onBack, onNotifications } = {}) {
+  const taskStore = createTaskStore();
   const month = new Date();
   month.setDate(1);
   const state = {
@@ -421,6 +427,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     priority: root.querySelector('[data-role="field-priority"]'),
     status: root.querySelector('[data-role="field-status"]'),
     dueDate: root.querySelector('[data-role="field-due-date"]'),
+    dueTime: root.querySelector('[data-role="field-due-time"]'),
     description: root.querySelector('[data-role="field-description"]'),
   };
 
@@ -433,13 +440,18 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     description: root.querySelector('[data-role="view-description"]'),
   };
 
+  const viewDetails = root.querySelector('[data-role="view-details"]');
+  const viewMessage = root.querySelector('[data-role="view-message"]');
+  const viewRetry = root.querySelector('[data-role="view-retry"]');
+  const viewEdit = root.querySelector('[data-role="view-edit"]');
+  let viewRequest;
   const confirmText = root.querySelector('[data-role="confirm-text"]');
   const pageMessage = root.querySelector('[data-role="page-message"]');
   const retry = root.querySelector('[data-role="retry"]');
   const deleteError = root.querySelector('[data-role="delete-error"]');
   const requests = new AbortController();
   const toolbar = root.querySelector('.tasks-page__toolbar');
-  let loaded = !records;
+  let loaded = false;
   let mutating = false;
 
   function setMessage(target, text = '') {
@@ -448,11 +460,15 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
   }
 
   async function load() {
-    setMessage(pageMessage, 'Загружаем задачи…');
     retry.hidden = true;
     toolbar.hidden = true;
     elements.card.hidden = true;
     elements.add.disabled = true;
+    if (!records) {
+      setMessage(pageMessage, 'Для работы с задачами запустите BaseDesk с подключением к серверу.');
+      return;
+    }
+    setMessage(pageMessage, 'Загружаем задачи…');
     try {
       const tasks = await records.list(requests.signal);
       if (requests.signal.aborted) return;
@@ -473,7 +489,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
   function taskInput(task, changes) {
     return {
       title: task.title, description: task.description ?? null, clientId: task.clientId ?? null,
-      status: task.status, dueDate: task.dueDate ?? null, assignee: task.assignee ?? null,
+      status: task.status, dueDate: task.dueDate ?? null, dueAt: task.dueAt ?? null, assignee: task.assignee ?? null,
       priority: task.priority ?? 'medium', ...changes,
     };
   }
@@ -485,7 +501,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     controls.forEach(item => { item.disabled = true; });
     setMessage(errorTarget);
     try {
-      await action();
+      return await action();
     } catch (error) {
       if (!requests.signal.aborted) setMessage(errorTarget, error.message);
     } finally {
@@ -495,7 +511,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
   }
   const saveResult = root.querySelector('[data-role="save-result"]');
   const saveMessage = root.querySelector('[data-role="save-message"]');
-  const validatedFields = [formFields.titleInput, formFields.description, formFields.assignee, formFields.status, formFields.dueDate];
+  const validatedFields = [formFields.titleInput, formFields.description, formFields.assignee, formFields.status, formFields.dueDate, formFields.dueTime];
   const formError = document.createElement('p');
   formError.className = 'bd-error';
   formError.setAttribute('role', 'alert');
@@ -524,7 +540,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     return tasks.filter((task) =>
       (!status || task.status === status) &&
       (!priority || task.priority === priority) &&
-      (!dueDate || task.dueDate === dueDate) &&
+      (!dueDate || deadlineDate(task) === dueDate) &&
       (!assignee || matchesSearchText(task.assignee, assignee)) &&
       (!query || matchesSearchText(task.title, query) || matchesSearchText(task.assignee, query)),
     );
@@ -656,7 +672,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
       createCell(createTaskTitleButton(task.title), 'tasks-page__cell--title'),
       createCell(task.assignee || '—', 'tasks-page__cell--muted'),
       createCell(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`), 'tasks-page__cell--muted'),
-      createCell(formatDate(task.dueDate), 'tasks-page__cell--muted'),
+      createCell(formatDeadline(task), 'tasks-page__cell--muted'),
       createCell(createBadge(STATUS_LABELS[task.status], `status-${task.status}`), 'tasks-page__cell--muted'),
       createCell(actions, 'tasks-page__cell--actions'),
     );
@@ -763,7 +779,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     const meta = document.createElement('div');
     meta.className = 'tasks-page__kanban-card-meta';
     meta.append(
-      createMetaItem(createLineIcon('M4 6h16v14H4zM4 10h16M8 3v5M16 3v5'), formatDate(task.dueDate)),
+      createMetaItem(createLineIcon('M4 6h16v14H4zM4 10h16M8 3v5M16 3v5'), formatDeadline(task)),
       createMetaItem(createLineIcon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-4 4-6 8-6s8 2 8 6'), task.assignee || '—'),
     );
 
@@ -843,13 +859,11 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     const task = taskStore.find(taskId);
     if (!task || task.status === status) return;
     mutate(null, pageMessage, async () => {
-      if (records) {
-        const saved = await records.update(taskId, taskInput(task, { status }), requests.signal);
-        if (requests.signal.aborted) return;
-        taskStore.accept(saved);
-      } else {
-        taskStore.update(taskId, { status });
-      }
+      setMessage(pageMessage, 'Сохраняем статус…');
+      const saved = await records.updateStatus(taskId, status, requests.signal);
+      if (requests.signal.aborted) return;
+      taskStore.accept(saved);
+      setMessage(pageMessage);
       emit('status-change', { taskId, status });
       render();
     });
@@ -884,7 +898,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
       const day = position - offset + 1;
       if (day < 1 || day > count) return '<div class="bd-calendar__cell bd-muted" aria-hidden="true">' + new Date(year,index,day).getDate() + '</div>';
       const date = year + '-' + String(index + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-      const entries = tasks.filter(task => task.dueDate === date).map(task =>
+      const entries = tasks.filter(task => deadlineDate(task) === date).map(task =>
         '<button type="button" class="bd-button calendar-task" data-status="' + esc(task.status) + '" title="' + esc(task.title) + '" data-calendar-task="' + esc(task.id) + '">' + esc(task.title) + '</button>');
       const current = new Date(year, index, day).toDateString() === today ? ' aria-current="date"' : '';
       return '<div class="bd-calendar__cell"><time datetime="' + date + '"' + current + '>' + day + '</time>' + entries.join('') + '</div>';
@@ -984,7 +998,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
 
     closeMenu();
     if (action === 'edit') {
-      openFormDialog('edit', taskId);
+      editTask(taskId);
     } else if (action === 'delete') {
       openConfirmDialog(taskId);
     } else if (action === 'set-status') {
@@ -1128,12 +1142,27 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
 
   listen(elements.add, 'click', () => openFormDialog('add'));
   listen(elements.emptyAdd, 'click', () => openFormDialog('add'));
+  const notifications = root.querySelector('[data-role="notifications"]');
+  if (onNotifications) {
+    notifications.disabled = false;
+    listen(notifications, 'click', () => onNotifications(notifications));
+  }
   listen(elements.back, 'click', () => {
     emit('back');
     onBack?.();
   });
 
   // --- Модальная форма добавления / редактирования ---
+
+  async function editTask(taskId) {
+    const task = await mutate(null, pageMessage, async () => {
+      setMessage(pageMessage, 'Загружаем задачу…');
+      const result = await loadTaskDetails(taskId, requests.signal);
+      setMessage(pageMessage);
+      return result;
+    });
+    if (task && !requests.signal.aborted) openFormDialog('edit', task.id);
+  }
 
   function openFormDialog(mode, taskId = null) {
     if (!loaded || mutating) return;
@@ -1151,7 +1180,8 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     formFields.assignee.value = task?.assignee ?? '';
     formFields.priority.value = task?.priority ?? 'medium';
     formFields.status.value = task?.status ?? 'todo';
-    formFields.dueDate.value = task?.dueDate ?? '';
+    formFields.dueDate.value = task ? deadlineDate(task) ?? '' : '';
+    formFields.dueTime.value = task?.dueAt ? localTime(task.dueAt) : '';
     updateDatePlaceholder();
     formFields.description.value = task?.description ?? '';
     for (const field of validatedFields) {
@@ -1190,7 +1220,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
       return `Не более ${field.maxLength} символов.`;
     }
     if (!field.validity.valid) {
-      return 'Укажите корректную дату.';
+      return field === formFields.dueTime ? 'Укажите корректное время.' : 'Укажите корректную дату.';
     }
     return '';
   }
@@ -1228,30 +1258,51 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
       return;
     }
 
+    const { formMode, formTaskId } = state;
+    const existing = taskStore.find(formTaskId);
+    const date = formFields.dueDate.value;
+    const time = formFields.dueTime.value;
+    const preservedDate = date && !time && !existing?.dueAt && date === existing?.dueDate;
+    if (date && !time && !preservedDate) {
+      setFieldError(formFields.dueTime, 'Укажите время выполнения.');
+      formFields.dueTime.focus();
+      return;
+    }
+    if (time && !date) {
+      setFieldError(formFields.dueDate, 'Укажите дату выполнения.');
+      formFields.dueDate.focus();
+      return;
+    }
+    let dueAt = null;
+    if (date && time) {
+      const deadline = new Date(date + 'T' + time);
+      if (!Number.isFinite(deadline.getTime()) || localDate(deadline) !== date || localTime(deadline) !== time) {
+        setFieldError(formFields.dueTime, 'Выберите время, которое существует в текущем часовом поясе.');
+        formFields.dueTime.focus();
+        return;
+      }
+      dueAt = existing?.dueAt && deadlineDate(existing) === date && localTime(existing.dueAt) === time
+        ? existing.dueAt : deadline.toISOString();
+    }
+
     const payload = {
       title: formFields.titleInput.value.trim(),
       assignee: formFields.assignee.value.trim() || null,
       priority: formFields.priority.value || 'medium',
       status: formFields.status.value,
-      dueDate: formFields.dueDate.value || null,
+      dueDate: date || null,
+      dueAt,
       description: formFields.description.value.trim() || null,
     };
 
-    const { formMode, formTaskId } = state;
     await mutate(dialogs.form, formError, async () => {
       setSaving(true);
       try {
-        let task;
-        if (records) {
-          task = formMode === 'edit'
-            ? await records.update(formTaskId, taskInput(taskStore.find(formTaskId), payload), requests.signal)
-            : await records.create(payload, requests.signal);
-          if (requests.signal.aborted) return;
-          taskStore.accept(task);
-        } else {
-          task = formMode === 'edit' ? taskStore.update(formTaskId, payload) : taskStore.add(payload);
-        }
-        if (!task) return;
+        const task = formMode === 'edit'
+          ? await records.update(formTaskId, taskInput(existing, payload), requests.signal)
+          : await records.create(payload, requests.signal);
+        if (requests.signal.aborted) return;
+        taskStore.accept(task);
         dialogs.form.close();
         emit(formMode, { taskId: task.id });
         render();
@@ -1281,31 +1332,66 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
 
   // --- Модальный просмотр задачи ---
 
-  function openViewDialog(taskId) {
-    const task = taskStore.find(taskId);
-    if (!task) {
-      return;
+  async function loadTaskDetails(taskId, signal) {
+    try {
+      const task = await records.get(taskId, signal);
+      signal.throwIfAborted();
+      taskStore.accept(task);
+      return task;
+    } catch (error) {
+      if (!signal.aborted && error.status === 404) {
+        taskStore.remove(taskId);
+        state.selectedIds.delete(taskId);
+        render();
+      }
+      throw error;
     }
+  }
+
+  async function openViewDialog(taskId) {
+    if (!loaded || mutating) return;
+    viewRequest?.abort();
+    viewRequest = new AbortController();
+    const signal = AbortSignal.any([requests.signal, viewRequest.signal]);
     state.viewTaskId = taskId;
-    viewFields.title.textContent = task.title;
-    viewFields.assignee.textContent = task.assignee || '—';
-    viewFields.priority.replaceChildren(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`));
-    viewFields.dueDate.textContent = formatDate(task.dueDate);
-    viewFields.status.replaceChildren(createBadge(STATUS_LABELS[task.status], `status-${task.status}`));
-    viewFields.description.textContent = task.description || '—';
-    dialogs.view.showModal();
+    viewDetails.hidden = true;
+    viewEdit.disabled = true;
+    viewRetry.hidden = true;
+    setMessage(viewMessage, 'Загружаем задачу…');
+    if (!dialogs.view.open) dialogs.view.showModal();
+    try {
+      const task = await loadTaskDetails(taskId, signal);
+      if (signal.aborted || !dialogs.view.open) return;
+      viewFields.title.textContent = task.title;
+      viewFields.assignee.textContent = task.assignee || '—';
+      viewFields.priority.replaceChildren(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`));
+      viewFields.dueDate.textContent = formatDeadline(task);
+      viewFields.status.replaceChildren(createBadge(STATUS_LABELS[task.status], `status-${task.status}`));
+      viewFields.description.textContent = task.description || '—';
+      viewDetails.hidden = false;
+      viewEdit.disabled = false;
+      setMessage(viewMessage);
+    } catch (error) {
+      if (signal.aborted || !dialogs.view.open) return;
+      setMessage(viewMessage, error.message);
+      viewRetry.hidden = error.status === 404;
+    }
   }
 
   listen(root.querySelector('[data-role="view-close"]'), 'click', () => dialogs.view.close());
   listen(root.querySelector('[data-role="view-close-secondary"]'), 'click', () => dialogs.view.close());
-  listen(root.querySelector('[data-role="view-edit"]'), 'click', () => {
+  listen(viewRetry, 'click', () => openViewDialog(state.viewTaskId));
+  listen(viewEdit, 'click', () => {
     const taskId = state.viewTaskId;
     dialogs.view.close();
     openFormDialog('edit', taskId);
   });
   listen(dialogs.view, 'close', () => {
     if (!dialogs.view.open) {
+      viewRequest?.abort();
       state.viewTaskId = null;
+      render();
+      restoreFocusIfLost();
     }
   });
 
@@ -1331,7 +1417,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     }
     const taskId = state.confirmTaskId;
     mutate(dialogs.confirm, deleteError, async () => {
-      if (records) await records.delete(taskId, requests.signal);
+      await records.delete(taskId, requests.signal);
       if (requests.signal.aborted) return;
       taskStore.remove(taskId);
       dialogs.confirm.close();
@@ -1356,8 +1442,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
   }
 
   listen(retry, 'click', load);
-  if (records) load();
-  else render();
+  load();
 
   return function unmountTasksPage() {
     requests.abort();
@@ -1365,14 +1450,4 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     cleanups.length = 0;
     root.replaceChildren();
   };
-}
-
-// Даты DTO хранятся как YYYY-MM-DD; для таблицы показываем ДД.ММ.ГГГГ.
-function formatDate(isoDate) {
-  const match = typeof isoDate === 'string' ? ISO_DATE_PATTERN.exec(isoDate) : null;
-  if (!match) {
-    return '—';
-  }
-  const [, year, month, day] = match;
-  return `${day}.${month}.${year}`;
 }

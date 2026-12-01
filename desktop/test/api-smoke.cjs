@@ -51,18 +51,25 @@ app.whenReady().then(async () => {
       await tasks.update('task-1', { title: 'Проверка' });
       await api.organization('org-1').patch({ name: 'Андрей' });
       const deleted = await tasks.delete('task-1');
+      const workspaceTasks = api.records('workspace-1', 'tasks');
+      await workspaceTasks.get('task-1');
+      const status = await workspaceTasks.updateStatus('task-1', 'done');
       const empty = await api.request('/empty');
       async function error(path) {
         try { await api.request(path); } catch (e) { return [e instanceof ApiError, e.kind, e.status, e.message]; }
       }
-      return [list, created.name, deleted === undefined, empty === undefined, await error('/fail'), await error('/invalid')];
+      return [list, created.name, deleted === undefined, empty === undefined, status.status,
+        await error('/fail'), await error('/invalid')];
     `);
-    assert.deepEqual(result, [[], 'Илья', true, true, [true,'http',422,'Введите имя'],
+    assert.deepEqual(result, [[], 'Илья', true, true, 'done', [true,'http',422,'Введите имя'],
       [true,'format',200,'Сервер вернул некорректный JSON.']]);
-    assert.deepEqual(calls.slice(0,5).map(([verb,url]) => [verb,url]), [
+    assert.deepEqual(calls.slice(0,7).map(([verb,url]) => [verb,url]), [
       ['GET','/api/workspaces/workspace-1/clients'], ['POST','/api/workspaces/workspace-1/clients'],
       ['PUT','/api/tasks/task-1'], ['PATCH','/api/organizations/org-1'], ['DELETE','/api/tasks/task-1'],
+      ['GET','/api/workspaces/workspace-1/tasks/task-1'],
+      ['PATCH','/api/workspaces/workspace-1/tasks/task-1/status'],
     ]);
+    assert.deepEqual(JSON.parse(calls[6][3]), { status: 'done' });
     assert.ok(calls.every(call => call[2] === 'user-1'));
     await new Promise(resolve => server.close(resolve));
     assert.equal(await run("try { await api.health(); } catch (e) { return e.kind; }"), 'network');

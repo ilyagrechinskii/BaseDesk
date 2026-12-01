@@ -8,6 +8,8 @@ import { mountHomePage } from './pages/home/page.js';
 import { sections as catalog } from './pages/home/sections.js';
 import { mountLogin, readSession, signOut } from './pages/login.js';
 import { mountTasksPage } from './pages/tasks/page.js';
+import { mountSettings } from './pages/settings/page.js';
+import { deadlineSummary, formatDeadline, startTaskReminders } from './task-deadlines.mjs';
 import { products } from './pages/warehouse/mock-data.js';
 import { mountWarehousePage } from './pages/warehouse/page.js';
 import { mountOrders, orderSeed } from './pages/orders/page.js';
@@ -28,6 +30,21 @@ let api;
 let context;
 let unmount = () => {};
 let routeRequests;
+let stopReminders = () => {};
+
+function watchDeadlines() {
+  stopReminders();
+  if (localDesktop) return;
+  const { workspace, sections } = context;
+  const tasks = api.records(workspace.id, 'tasks');
+  stopReminders = startTaskReminders({
+    records: { list: signal => sections.some(item => item.key === 'tasks' && item.enabled !== false)
+      ? tasks.list(signal) : [] },
+    userId: session.userId,
+    workspaceId: workspace.id,
+    notify: globalThis.baseDeskApi?.notifyTaskDeadline,
+  });
+}
 
 function reset() {
   routeRequests?.abort();
@@ -38,6 +55,7 @@ function reset() {
 
 function login() {
   reset();
+  stopReminders();
   app.className = '';
   context = null;
   session = null;
@@ -59,6 +77,7 @@ async function loadWorkspace() {
     const result = await api.current(signal);
     if (signal.aborted) return;
     context = result;
+    watchDeadlines();
     render();
   } catch (error) {
     if (signal.aborted) return;
@@ -76,6 +95,7 @@ async function loadWorkspace() {
         onBack: login,
         onCreated: result => {
           context = result;
+          watchDeadlines();
           history.replaceState(null, '', '#home');
           render();
         },
@@ -89,6 +109,34 @@ async function loadWorkspace() {
     app.querySelector('[data-logout]').onclick = login;
     app.querySelector('[data-retry]').onclick = loadWorkspace;
   }
+}
+
+async function connectSection(key, signal) {
+  const section = await api.connectSection(context.workspace.id, key, signal);
+  if (signal.aborted) return;
+  const index = context.sections.findIndex(item => item.key === section.key);
+  if (index < 0) context.sections.push(section);
+  else context.sections[index] = section;
+  context.sections.sort((a, b) => a.position - b.position);
+}
+
+async function showTaskDeadlines(root, records, signal, button) {
+  if (button) button.disabled = true;
+  let content;
+  try {
+    const hasTasks = context.sections.some(section => section.key === 'tasks' && section.enabled !== false);
+    const tasks = hasTasks ? await records.list(signal) : [];
+    const due = deadlineSummary(tasks);
+    content = due.length ? `<dl class="bd-details">${due.map(({ task, overdue }) => `
+      <div><dt>${overdue ? 'Просрочено' : 'Ближайшие сутки'}</dt>
+      <dd>${esc(task.title)} · ${esc(formatDeadline(task))}</dd></div>`).join('')}</dl>`
+      : '<p>Ближайших и просроченных задач нет.</p>';
+  } catch (error) {
+    content = `<p class="bd-error">${esc(error.message)}</p>`;
+  } finally {
+    if (button) button.disabled = false;
+  }
+  if (!signal.aborted) showDialog(root, { title: 'Уведомления о задачах', content });
 }
 
 function home(root, stores, signal) {
@@ -126,38 +174,15 @@ function home(root, stores, signal) {
       </select></label>` : '<p>Все разделы уже подключены.</p>',
       submitLabel: 'Подключить',
       onSubmit: available.length ? async (values, requestSignal) => {
-        const section = await api.connectSection(context.workspace.id, values.get('key'), requestSignal);
-        if (!context.sections.some(item => item.key === section.key)) context.sections.push(section);
-        context.sections.sort((a, b) => a.position - b.position);
+        await connectSection(values.get('key'), requestSignal);
         return render;
       } : undefined,
     });
   };
 
   const bell = root.querySelector('[data-notifications]');
-  bell.onclick = async () => {
-    bell.disabled = true;
-    let content;
-    try {
-      const hasTasks = sections.some(section => section.key === 'tasks');
-      const tasks = hasTasks ? await stores.tasks.list(signal) : [];
-      const now = new Date();
-      const localDate = value => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
-      const today = localDate(now);
-      now.setDate(now.getDate() + 1);
-      const tomorrow = localDate(now);
-      const due = tasks.filter(task => task.status !== 'done' && task.dueDate && task.dueDate <= tomorrow)
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-      content = due.length ? `<dl class="bd-details">${due.map(task => `
-        <div><dt>${task.dueDate < today ? 'Просрочено' : task.dueDate === today ? 'Сегодня' : 'Завтра'}</dt>
-        <dd>${esc(task.title)}</dd></div>`).join('')}</dl>` : '<p>Ближайших сроков нет.</p>';
-    } catch (error) {
-      content = `<p class="bd-error">${esc(error.message)}</p>`;
-    } finally {
-      bell.disabled = false;
-    }
-    if (!signal.aborted) showDialog(root, { title: 'Уведомления о задачах', content });
-  };
+  bell.disabled = !stores.tasks;
+  bell.onclick = () => showTaskDeadlines(root, stores.tasks, signal, bell);
 }
 
 function render() {
@@ -171,7 +196,7 @@ function render() {
   const workspaceId = context.workspace.id;
   const stores = {
     clients: api.records(workspaceId, 'clients'),
-    tasks: api.records(workspaceId, 'tasks'),
+    tasks: localDesktop ? null : api.records(workspaceId, 'tasks'),
     warehouse: mockRecords(workspaceId, 'warehouse', products),
     orders: mockRecords(workspaceId, 'orders', orderSeed),
     finances: mockRecords(workspaceId, 'finance', financeSeed),
@@ -179,8 +204,12 @@ function render() {
   app.className = 'bd-shell';
   app.innerHTML = `${renderSidebar(context, session, route)}<main class="bd-shell__main"></main>`;
   const root = app.querySelector('main');
-  const options = { records: stores[route], onBack: () => { location.hash = '#home'; } };
   const { signal } = routeRequests;
+  const options = {
+    records: stores[route],
+    onBack: () => { location.hash = '#home'; },
+    onNotifications: stores.tasks && (button => showTaskDeadlines(root, stores.tasks, signal, button)),
+  };
 
   switch (route) {
     case 'clients': unmount = mountClientsPage(root, options); break;
@@ -190,11 +219,13 @@ function render() {
     case 'finances': unmount = mountFinances(root, options); break;
     case 'analytics': unmount = mountAnalytics(root, { stores, onBack: options.onBack }); break;
     case 'settings':
-      root.innerHTML = `<section class="bd-page">
-        <header class="bd-page-header"><h1>Настройки</h1></header>
-        <div class="bd-panel bd-toolbar"><span>${esc(session.email)}</span><button class="bd-button" data-logout>Выйти из аккаунта</button></div>
-      </section>`;
-      root.querySelector('[data-logout]').onclick = login;
+      mountSettings(root, {
+        context, session, signal, onSignOut: login,
+        async connectSection(key, requestSignal) {
+          await connectSection(key, requestSignal);
+          if (!requestSignal.aborted) render();
+        },
+      });
       break;
     default: home(root, stores, signal);
   }
