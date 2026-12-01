@@ -5,7 +5,7 @@ const settings = { key: 'settings', title: 'Настройки' };
 const global = [{ key: 'finances', title: 'Финансы' }, { key: 'analytics', title: 'Аналитика' }];
 
 export function renderSidebar({ organization, sections, membership }, session, route) {
-  const role = membership?.userId?.toLowerCase() === session.userId.toLowerCase() ? membership.role : null;
+  const role = membership?.userId?.toLowerCase() === session.userId?.toLowerCase() ? membership?.role : null;
   const roleName = { owner: 'Владелец', employee: 'Сотрудник' }[String(role).toLowerCase()] || 'Роль не указана';
   function link({ key, title }) {
     return `<a href="#${escapeHtml(key)}" ${(key === route || (key === 'home' && sections.some(item => item.key === route))) ? 'aria-current="page"' : ''}>${icon(key)}${escapeHtml(title)}</a>`;

@@ -102,16 +102,18 @@ export function mountWarehousePage(root, { records }) {
   }
 
   function numeric(name, title, value, step = 1, max = 2147483647) {
-    return `<label class="bd-field">${title}<input class="bd-input" type="number" name="${name}" min="0" max="${max}" step="${step}" required value="${esc(value)}"></label>`;
+    return `<label class="bd-field">${title}<input class="bd-input" type="number" name="${name}" min="0" max="${max}" step="${step}" required placeholder="0" value="${esc(value)}"></label>`;
   }
 
   function edit(item, stockOnly = false) {
     const quantity = numeric('quantity', 'Количество', item?.quantity ?? 0);
     const content = stockOnly ? quantity : `
-      <label class="bd-field">Название товара<input class="bd-input" name="name" required maxlength="160" value="${esc(item?.name)}"></label>
-      <label class="bd-field">Артикул<input class="bd-input" name="sku" maxlength="48" value="${esc(item?.sku)}"></label>
-      <label class="bd-field">Категория<input class="bd-input" name="category" maxlength="80" list="warehouse-categories" value="${esc(item?.category)}"></label>
-      <datalist id="warehouse-categories">${[...categories.options].slice(1).map(option => `<option value="${esc(option.value)}"></option>`).join('')}</datalist>
+      <label class="bd-field"><span>Название товара <b class="bd-required">*</b></span><input class="bd-input" name="name" required maxlength="160" placeholder="Например, Ноутбук Lenovo" value="${esc(item?.name)}"></label>
+      <label class="bd-field">Артикул<input class="bd-input" name="sku" maxlength="48" placeholder="Например, NB-001" value="${esc(item?.sku)}"></label>
+      <label class="bd-field">Категория<select class="bd-input" name="category">
+        <option value="">Выберите категорию</option>
+        ${[...categories.options].slice(1).map(option => `<option value="${esc(option.value)}" ${option.value === item?.category ? 'selected' : ''}>${esc(option.value)}</option>`).join('')}
+      </select></label>
       <div class="bd-field-row">
         ${quantity}
         ${numeric('price', 'Цена за единицу, ₽', item?.price ?? 0, .01, 999999999)}
@@ -121,6 +123,17 @@ export function mountWarehousePage(root, { records }) {
       title: stockOnly ? 'Изменить остаток' : item ? 'Редактировать товар' : 'Новый товар',
       submitLabel: item ? 'Сохранить изменения' : 'Добавить товар',
       content,
+      successMessage: 'Успешно сохранено.',
+      validate(values) {
+        const errors = {};
+        if (!stockOnly && !String(values.get('name') ?? '').trim()) errors.name = 'Введите название товара.';
+        const count = Number(values.get('quantity'));
+        if (!Number.isSafeInteger(count) || count < 0) errors.quantity = 'Укажите целое количество.';
+        if (!stockOnly && !(Number(values.get('price')) >= 0)) errors.price = 'Укажите цену.';
+        const minimum = Number(values.get('minimum'));
+        if (!stockOnly && (!Number.isSafeInteger(minimum) || minimum < 0)) errors.minimum = 'Укажите минимальный остаток.';
+        return errors;
+      },
       onSubmit(values) {
         const product = { ...item };
         for (const [key, value] of values) {
@@ -151,10 +164,12 @@ export function mountWarehousePage(root, { records }) {
       onSubmit: () => () => edit(item),
     });
     if (action === 'delete') showDialog(pageRoot, {
-      title: 'Удалить товар?',
-      content: `<p>Запись «${esc(item.name)}» будет удалена.</p>`,
+      title: 'Удаление записи',
+      danger: true,
+      content: `<h3>Удалить товар?</h3><p class="bd-muted">Запись «${esc(item.name)}» будет удалена. Это действие нельзя отменить.</p>`,
       submitLabel: 'Удалить',
       submitClass: 'bd-button--danger',
+      successMessage: 'Товар удалён.',
       onSubmit() {
         records.delete(item.id);
         selection.delete(item.id);

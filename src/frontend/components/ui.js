@@ -41,23 +41,72 @@ const paths = {
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
   filter: '<path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+  alert: '<path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
 };
 
 export function icon(name) {
   return `<svg class="bd-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] ?? ''}</svg>`;
 }
 
-export function showDialog(root, { title, content, submitLabel, onSubmit, onClose, submitClass = 'bd-button--primary' }) {
+export function showToast(message, tone = 'success') {
+  let host = document.querySelector('.bd-toast');
+  if (!host) {
+    host = document.createElement('div');
+    host.className = 'bd-toast';
+    host.setAttribute('role', 'status');
+    host.setAttribute('aria-live', 'polite');
+    document.body.append(host);
+  }
+  host.dataset.tone = tone;
+  host.innerHTML = `<span class="bd-toast__mark" aria-hidden="true"></span><span>${escapeHtml(message)}</span>`;
+  host.classList.add('bd-toast--show');
+  clearTimeout(host.hideTimer);
+  host.hideTimer = setTimeout(() => host.classList.remove('bd-toast--show'), 2600);
+}
+
+// Подсветка ошибок у конкретных полей формы внутри showDialog.
+function fieldErrors(form) {
+  function clear() {
+    form.querySelectorAll('.bd-field-error').forEach(node => { node.hidden = true; node.textContent = ''; });
+    form.querySelectorAll('[aria-invalid="true"]').forEach(control => control.setAttribute('aria-invalid', 'false'));
+  }
+
+  function set(name, message) {
+    const control = form.querySelector(`[name="${name}"]`);
+    if (!control) return;
+    control.setAttribute('aria-invalid', 'true');
+    let node = [...form.querySelectorAll('.bd-field-error')].find(item => item.dataset.field === name);
+    if (!node) {
+      node = document.createElement('span');
+      node.className = 'bd-field-error';
+      node.dataset.field = name;
+      (control.closest('.bd-field') ?? control.parentElement).append(node);
+    }
+    node.textContent = message;
+    node.hidden = false;
+  }
+
+  return { clear, set };
+}
+
+export function showDialog(root, {
+  title, content, submitLabel, onSubmit, onClose,
+  submitClass = 'bd-button--primary', danger = false, validate, successMessage,
+}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'bd-dialog';
   dialog.setAttribute('aria-label', title);
   dialog.innerHTML = `
-    <form class="bd-dialog__form">
+    <form class="bd-dialog__form" novalidate>
       <header class="bd-dialog__header">
         <h2>${escapeHtml(title)}</h2>
         <button class="bd-button bd-button--icon" type="button" data-close aria-label="Закрыть окно">${icon('close')}</button>
       </header>
-      <div class="bd-dialog__body">${content}
+      <div class="bd-dialog__body">
+        ${danger ? `<div class="bd-dialog__danger">
+          <span class="bd-dialog__danger-icon">${icon('alert')}</span>
+          <div class="bd-dialog__danger-text">${content}</div>
+        </div>` : content}
         <p class="bd-error" role="alert" hidden></p>
       </div>
       <footer class="bd-dialog__footer">
@@ -69,6 +118,7 @@ export function showDialog(root, { title, content, submitLabel, onSubmit, onClos
   const form = dialog.querySelector('form');
   const error = dialog.querySelector('.bd-error');
   const submit = dialog.querySelector('[type="submit"]');
+  const inline = fieldErrors(form);
   const controller = new AbortController();
   let busy = false;
 
@@ -81,26 +131,54 @@ export function showDialog(root, { title, content, submitLabel, onSubmit, onClos
     dialog.remove();
     onClose?.();
   });
+  form.addEventListener('input', event => {
+    const control = event.target;
+    if (!control.name) return;
+    control.setAttribute('aria-invalid', 'false');
+    const node = [...form.querySelectorAll('.bd-field-error')].find(item => item.dataset.field === control.name);
+    if (node) node.hidden = true;
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!onSubmit || busy) return;
     busy = true;
     error.hidden = true;
+    inline.clear();
+
+    if (validate) {
+      const result = validate(new FormData(form), form) ?? {};
+      const names = Object.keys(result);
+      if (names.length) {
+        names.forEach(name => inline.set(name, result[name]));
+        form.querySelector('[aria-invalid="true"]')?.focus();
+        busy = false;
+        return;
+      }
+    }
+
     const values = new FormData(form);
     const controls = [...form.elements].filter(control => !control.disabled);
     controls.forEach(control => { control.disabled = true; });
-    submit.textContent = 'Подождите…';
+    dialog.setAttribute('aria-busy', 'true');
+    submit.innerHTML = '<span class="bd-spinner" aria-hidden="true"></span>Сохранение…';
     try {
       const next = await onSubmit(values, controller.signal);
+      if (successMessage) showToast(successMessage);
       if (dialog.open) dialog.close();
       if (root.isConnected) next?.();
     } catch (failure) {
-      error.textContent = failure.message;
-      error.hidden = false;
+      if (failure.fields && Object.keys(failure.fields).length) {
+        Object.entries(failure.fields).forEach(([name, message]) => inline.set(name, message));
+        form.querySelector('[aria-invalid="true"]')?.focus();
+      } else {
+        error.textContent = failure.message;
+        error.hidden = false;
+      }
     } finally {
       busy = false;
+      dialog.removeAttribute('aria-busy');
       controls.forEach(control => { control.disabled = false; });
-      submit.textContent = submitLabel;
+      if (submit) submit.textContent = submitLabel;
     }
   });
   dialog.showModal();
