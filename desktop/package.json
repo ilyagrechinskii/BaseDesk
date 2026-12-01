@@ -1,0 +1,22 @@
+{
+  "name": "basedesk-desktop",
+  "version": "0.0.1",
+  "productName": "BaseDesk",
+  "author": "BaseDesk team",
+  "description": "Desktop wrapper for BaseDesk",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.basedesk.desktop",
+    "files": ["main.js", "package.json"],
+    "extraResources": [{ "from": "../src/frontend", "to": "frontend" }],
+    "win": { "target": "nsis" }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "basedesk",
+  "version": "0.0.1",
+  "description": "BaseDesk Project",
+  "scripts": {
+    "start": "npm --prefix desktop start",
+    "install-desktop": "npm --prefix desktop ci",
+    "build:win": "npm --prefix desktop run build:win"
+  }
+}

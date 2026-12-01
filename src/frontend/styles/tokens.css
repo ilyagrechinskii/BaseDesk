@@ -1,0 +1,40 @@
+/* Общая светлая палитра и размеры рабочих областей BaseDesk. */
+:root {
+  --bd-content-max-width: 1200px;
+  /* Восемь строк по 63px, заголовок 48px, нижняя панель и рамки. */
+  --bd-table-card-min-height: 604px;
+  --bd-active-tab-bg: #dceaff;
+  --bd-active-tab-text: #246ff0;
+  --bd-text: #21375e;
+  --bd-text-muted: #526d92;
+  --bd-heading: #111d3c;
+  --bd-background: #f2f7fc;
+  --bd-sidebar: #edf4fc;
+  --bd-surface: #fbfdff;
+  --bd-surface-soft: #f7fbff;
+  --bd-border: #e0ecf8;
+  --bd-border-control: #cddbed;
+  --bd-primary: #1769e8;
+  --bd-primary-text: #1557bb;
+  --bd-primary-soft: #e3eeff;
+  --bd-ai: #7c3aed;
+  --bd-ai-soft: #eee6ff;
+  --bd-success-soft: #d9f5e5;
+  --bd-success-text: #176235;
+  --bd-warning-soft: #fff0d7;
+  --bd-warning-text: #8a4c04;
+  --bd-danger: #c92d46;
+  --bd-danger-text: #a51e37;
+  --bd-danger-soft: #ffe3e8;
+  --bd-overlay: rgb(16 30 58 / 52%);
+  --bd-control-height: 40px;
+  --bd-font-size: 14px;
+  --bd-font-small: 12px;
+  --bd-space-2: 8px;
+  --bd-space-3: 12px;
+  --bd-space-4: 16px;
+  --bd-space-5: 24px;
+  --bd-radius: 12px;
+  --bd-radius-sm: 8px;
+  --bd-shadow: 0 1px 2px rgba(27, 37, 89, 0.04), 0 8px 24px rgba(27, 37, 89, 0.06);
+}
