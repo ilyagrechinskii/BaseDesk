@@ -63,7 +63,13 @@ export function createApi(userId) {
     connectSection: (id, key, signal) => request('/workspaces/' + segment(id) + '/sections/' + segment(key), { method: 'PUT', signal }),
     records(workspaceId, resource) {
       const path = '/workspaces/' + segment(workspaceId) + '/' + resourceName(resource);
-      return collection(path, id => path + '/' + id);
+      const records = collection(path, id => path + '/' + id);
+      if (resource !== 'tasks') return records;
+      return {
+        ...records,
+        updateStatus: (id, status, signal) =>
+          request(`${path}/${segment(id)}/status`, { method: 'PATCH', body: { status }, signal }),
+      };
     },
   };
 }

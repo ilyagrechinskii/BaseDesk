@@ -77,4 +77,6 @@ dotnet ef database update --project src/backend/Backend --context BaseDeskDb
 dotnet run --project src/backend/Backend --launch-profile http
 ```
 
+Для подготовки выпуска на VPS используйте [инструкцию развёртывания](../../../deploy/README.md).
+
 Если на компьютере уже есть PostgreSQL, можно создать отдельную БД в нём и указать соответствующую строку подключения. Health API доступен на `http://localhost:5261/api/health`. Endpoint проверяет процесс, рабочие маршруты требуют доступную БД с применённой миграцией. Маршруты и поля описаны в [контрактах](../../../docs/api-contracts.md).

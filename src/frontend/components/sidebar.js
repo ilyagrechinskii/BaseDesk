@@ -4,9 +4,13 @@ const main = { key: 'home', title: 'Главная' };
 const settings = { key: 'settings', title: 'Настройки' };
 const global = [{ key: 'finances', title: 'Финансы' }, { key: 'analytics', title: 'Аналитика' }];
 
-export function renderSidebar({ organization, sections, membership }, session, route) {
+export function workspaceRole(membership, session) {
   const role = membership?.userId?.toLowerCase() === session.userId?.toLowerCase() ? membership?.role : null;
-  const roleName = { owner: 'Владелец', employee: 'Сотрудник' }[String(role).toLowerCase()] || 'Роль не указана';
+  return { owner: 'Владелец', employee: 'Сотрудник' }[String(role).toLowerCase()] || 'Роль не указана';
+}
+
+export function renderSidebar({ organization, sections, membership }, session, route) {
+  const roleName = workspaceRole(membership, session);
   function link({ key, title }) {
     return `<a href="#${escapeHtml(key)}" ${(key === route || (key === 'home' && sections.some(item => item.key === route))) ? 'aria-current="page"' : ''}>${icon(key)}${escapeHtml(title)}</a>`;
   }

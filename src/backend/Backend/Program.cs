@@ -15,7 +15,8 @@ using Backend.Domain.Tasks;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrateWorkspace = args.Contains("--migrate");
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--migrate").ToArray());
 
 var workspaceConnection = builder.Configuration.GetConnectionString("BaseDesk");
 if (!string.IsNullOrWhiteSpace(workspaceConnection))
@@ -35,6 +36,13 @@ if (!string.IsNullOrWhiteSpace(workspaceConnection))
     builder.Services.AddDbContext<BaseDeskDb>(options => options.UseNpgsql(workspaceConnection));
 
     var workspaceApp = builder.Build();
+    if (migrateWorkspace)
+    {
+        await using var scope = workspaceApp.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<BaseDeskDb>().Database.MigrateAsync();
+        return;
+    }
+
     workspaceApp.UseExceptionHandler();
     workspaceApp.UseStatusCodePages();
     workspaceApp.UseCors();
@@ -43,6 +51,9 @@ if (!string.IsNullOrWhiteSpace(workspaceConnection))
     await workspaceApp.RunAsync();
     return;
 }
+
+if (migrateWorkspace)
+    throw new InvalidOperationException("Set ConnectionStrings__BaseDesk before running migrations.");
 
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(new ConfigurationBuilder()

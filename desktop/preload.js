@@ -6,4 +6,5 @@ contextBridge.exposeInMainWorld('baseDeskApi', {
   getAppMeta: () => ipcRenderer.invoke('app:get-meta'),
   getBackendConfig: () => ipcRenderer.invoke('backend:get-config'),
   checkBackendHealth: () => ipcRenderer.invoke('backend:check-health'),
+  notifyTaskDeadline: (title, deadline) => ipcRenderer.invoke('tasks:notify-deadline', title, deadline),
 });

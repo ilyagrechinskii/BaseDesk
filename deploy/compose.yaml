@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: basedesk
+      POSTGRES_USER: basedesk
+      POSTGRES_PASSWORD: ${BASEDESK_DB_PASSWORD:?Set BASEDESK_DB_PASSWORD}
+    volumes:
+      - basedesk-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "basedesk", "-d", "basedesk"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ../src/backend/Backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__BaseDesk: "Host=db;Database=basedesk;Username=basedesk;Password=${BASEDESK_DB_PASSWORD:?Set BASEDESK_DB_PASSWORD};GSS Encryption Mode=Disable"
+    ports:
+      - "127.0.0.1:${BASEDESK_HTTP_PORT:-5261}:8080"
+
+volumes:
+  basedesk-data:
