@@ -1,4 +1,4 @@
-/*using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Backend.Data;
 using Backend.Domain.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -118,4 +118,3 @@ public sealed class OrganizationsController(BaseDeskDb db) : WorkspaceController
         }
     }
 }
-*/

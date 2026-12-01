@@ -1,4 +1,4 @@
-/*using Backend.Data;
+using Backend.Data;
 using Backend.Domain.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -51,4 +51,3 @@ public sealed class WorkspacesController(BaseDeskDb db) : WorkspaceControllerBas
         return Ok(SectionDto(section));
     }
 }
-*/

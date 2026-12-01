@@ -1,4 +1,4 @@
-/*using Backend.Data;
+using Backend.Data;
 using Backend.Domain.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -34,4 +34,3 @@ public abstract class WorkspaceControllerBase(BaseDeskDb db) : Controller
 
     protected static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
-*/

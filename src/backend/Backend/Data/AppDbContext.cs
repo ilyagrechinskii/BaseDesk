@@ -141,8 +141,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Priority).IsRequired().HasConversion<int>();
             entity.Property(x => x.CreatedAt).IsRequired();
             entity.Property(x => x.UpdatedAt).IsRequired();
-            entity.Property(x => x.DueDate).HasColumnType("timestamp with time zone");
-            entity.Property(x => x.NotifiedForDueDate).HasColumnType("timestamp with time zone");
 
             entity.HasOne(x => x.Workspace)
                   .WithMany(w => w.Tasks)
@@ -151,7 +149,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             entity.HasIndex(x => x.WorkspaceId);
             entity.HasIndex(x => new { x.WorkspaceId, x.Status });
-            entity.HasIndex(x => new { x.WorkspaceId, x.Status, x.DueDate }).HasDatabaseName("ix_tasks_workspace_status_due_date");
         });
     }
 

@@ -1,4 +1,4 @@
-/*using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Backend.Data;
 using Backend.Domain.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -103,4 +103,3 @@ public sealed class TasksController(BaseDeskDb db) : WorkspaceControllerBase(db)
         public string? Assignee { get; init; }
     }
 }
-*/

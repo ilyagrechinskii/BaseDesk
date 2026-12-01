@@ -1,4 +1,4 @@
-/*using Backend.Domain.Models;
+using Backend.Domain.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Data;
@@ -30,4 +30,3 @@ public sealed class BaseDeskDb(DbContextOptions<BaseDeskDb> options) : DbContext
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
-*/
