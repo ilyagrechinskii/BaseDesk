@@ -1,4 +1,4 @@
-const { app, Notification } = require('electron');
+const { app, Notification, safeStorage } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { basedeskApiUrl } = require('../package.json');
@@ -49,6 +49,19 @@ function registerAppHandlers({ ipcMain, getMainWindow, frontend }) {
     };
   });
 
+  ipcMain.handle('session:protect', async (event, session) => {
+    if (!isTrustedFrame(event, getMainWindow)) throw new Error('Untrusted IPC sender');
+    if (typeof session !== 'string' || session.length > 2048) throw new Error('Invalid session');
+    return (await safeStorage.encryptStringAsync(session)).toString('base64');
+  });
+
+  ipcMain.handle('session:unprotect', async (event, encrypted) => {
+    if (!isTrustedFrame(event, getMainWindow)) throw new Error('Untrusted IPC sender');
+    if (typeof encrypted !== 'string' || encrypted.length > 8192) throw new Error('Invalid protected session');
+    const { result } = await safeStorage.decryptStringAsync(Buffer.from(encrypted, 'base64'));
+    return result;
+  });
+
   ipcMain.handle('backend:get-config', async (event) => {
     if (!isTrustedFrame(event, getMainWindow)) {
       throw new Error('Untrusted IPC sender');
@@ -56,6 +69,7 @@ function registerAppHandlers({ ipcMain, getMainWindow, frontend }) {
     return {
       apiBaseUrl: await base(),
       transport: 'http-json',
+      canRememberSession: process.platform === 'win32' && await safeStorage.isAsyncEncryptionAvailable().catch(() => false),
       useBackend: process.env.BASEDESK_USE_BACKEND === undefined
         ? Boolean(basedeskApiUrl)
         : process.env.BASEDESK_USE_BACKEND === '1',

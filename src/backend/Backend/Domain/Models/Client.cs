@@ -19,6 +19,11 @@ public sealed class Client
     [MaxLength(2000)]
     public string? Notes { get; set; }
 
+    public DateOnly? LastContact { get; set; }
+
+    [MaxLength(160)]
+    public string? Owner { get; set; }
+
     public DateTimeOffset CreatedAt { get; init; } = RecordClock.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = RecordClock.UtcNow;
 }

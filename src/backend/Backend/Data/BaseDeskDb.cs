@@ -11,9 +11,15 @@ public sealed class BaseDeskDb(DbContextOptions<BaseDeskDb> options) : DbContext
     public DbSet<Section> Sections => Set<Section>();
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<WorkTask> Tasks => Set<WorkTask>();
+    public DbSet<WorkspaceAccount> Accounts => Set<WorkspaceAccount>();
+    public DbSet<AccountSession> AccountSessions => Set<AccountSession>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.Entity<WorkspaceAccount>().HasIndex(item => item.Email).IsUnique();
+        model.Entity<AccountSession>().HasKey(item => item.TokenHash);
+        model.Entity<AccountSession>().HasOne<WorkspaceAccount>().WithMany().HasForeignKey(item => item.AccountId);
+
         model.Entity<Organization>().Property(item => item.Description).HasMaxLength(1000);
         model.Entity<Organization>().Property(item => item.Logo).HasMaxLength(350000);
         model.Entity<OrganizationMember>().HasKey(item => new { item.OrganizationId, item.UserId });

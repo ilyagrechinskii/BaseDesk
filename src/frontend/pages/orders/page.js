@@ -1,4 +1,5 @@
 import { escapeHtml as esc, icon, showDialog } from '../../components/ui.js';
+import { localDate, orderLines, orderTotal } from '../../demo-finance.mjs';
 const currency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const orderStatus = { new: 'Новый', working: 'В обработке', done: 'Выполнен', cancelled: 'Отменён' };
 const paymentStatus = { unpaid: 'Не оплачен', partial: 'Частично оплачен', paid: 'Оплачен' };
@@ -13,15 +14,6 @@ function input(name, value, attributes = '') {
 
 function displayDate(value) {
   return value?.split('-').reverse().join('.') || '—';
-}
-
-function orderLines(item) {
-  if (Array.isArray(item.lines) && item.lines.length) return item.lines;
-  return [{ title: item.title ?? '', quantity: item.quantity ?? 1, price: item.price ?? 0 }];
-}
-
-function orderTotal(lines) {
-  return lines.reduce((sum, line) => sum + Math.round(line.price * 100) * line.quantity, 0) / 100;
 }
 
 function orderLine(line) {
@@ -134,10 +126,9 @@ function badge(key, labels) {
 function menuButton(item) {
   return `<button class="bd-button order-more" data-menu aria-label="Действия с заказом ${esc(item.number)}" aria-haspopup="true">•••</button>`;
 }
-function row(item, selected) {
+function row(item) {
   const d = details(item);
   return `<tr data-id="${esc(item.id)}">
-    <td><input type="checkbox" data-select aria-label="Выбрать ${esc(item.number)}" ${selected ? 'checked' : ''}></td>
     <td><button class="order-link" data-open>${esc(item.number)}</button></td>
     <td><strong>${esc(item.client)}</strong><small>${d.type}</small></td>
     <td>${esc(displayDate(item.date))}</td>
@@ -153,31 +144,39 @@ function card(item) {
     <span>${d.count}</span><small>${esc(d.products)}</small>
     <div><strong>${d.amount}</strong>${badge(item.payment,paymentStatus)}</div></article>`;
 }
-export function mountOrders(root, { records }) {
+export function mountOrders(root, { records, viewState = {} }) {
   root.innerHTML = `<section class="bd-page orders"><header class="bd-page-header">
     <a class="bd-button bd-button--icon" href="#home" aria-label="На главную">${icon('back')}</a>
     <div class="bd-page-header__main"><h1>Заказы</h1><p class="bd-muted">Управление заказами вашей организации.</p></div>
-    <button class="bd-button" data-add>${icon('plus')}Добавить</button>
-    <button class="bd-button" disabled title="Пока недоступно">✧ ИИ</button>
-    <button class="bd-button bd-button--icon" disabled aria-label="Уведомления">${icon('bell')}</button></header>
-    <div class="bd-panel bd-toolbar"><button class="bd-button" data-view="table">${icon('table')}Таблица</button>
-    <button class="bd-button" data-view="board">${icon('kanban')}Канбан</button>
-    <label class="order-search">${icon('search')}<input type="search" aria-label="Поиск по заказам" placeholder="Поиск по номеру заказа или клиенту…"></label>
-    <button class="bd-button" data-filters>${icon('filter')}Фильтры</button></div>
+    <button class="bd-button bd-button--primary" data-add>${icon('plus')}Добавить</button>
+    </header>
+    <div class="bd-panel bd-toolbar bd-record-toolbar">
+      <div class="bd-record-toolbar__views" role="group" aria-label="Представление заказов">
+        <button class="bd-button" type="button" data-view="table">${icon('table')}Таблица</button>
+        <button class="bd-button" type="button" data-view="board">${icon('kanban')}Канбан</button>
+      </div>
+      <div class="bd-record-toolbar__controls">
+        <label class="bd-field-icon bd-record-search">${icon('search')}<input class="bd-input" type="search" aria-label="Поиск по заказам" placeholder="Номер заказа или клиент…"></label>
+        <button class="bd-button" type="button" data-filters aria-haspopup="dialog">${icon('filter')}Фильтры</button>
+      </div>
+    </div>
     <div data-list></div></section>`;
   const page = root.firstElementChild, list = page.querySelector('[data-list]');
   const search = page.querySelector('[type=search]');
-  const selected = new Set();
-  let view = 'table', current = 1, status = '', payment = '', menu;
+  let { view = 'table', current = 1, status = '', payment = '' } = viewState;
+  let menu;
+  search.value = viewState.query ?? '';
   const size = 8;
   function closeMenu() { menu?.remove(); menu = null; }
   function render() {
     closeMenu();
     const query = search.value.trim().toLocaleLowerCase('ru');
     const items = records.list().filter(item => (!status || status === item.status) && (!payment || payment === item.payment)
-      && [item.number,item.client].some(v => String(v).toLocaleLowerCase('ru').includes(query)));
+      && [item.number, item.client].some(value => String(value).toLocaleLowerCase('ru').includes(query)))
+      .sort((a, b) => b.date.localeCompare(a.date));
     const pages = Math.max(1, Math.ceil(items.length / size));
     current = Math.min(current, pages);
+    Object.assign(viewState, { view, current, status, payment, query: search.value });
     page.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
     const filterCount = Number(Boolean(status)) + Number(Boolean(payment));
     page.querySelector('[data-filters]').innerHTML = icon('filter') + 'Фильтры' + (filterCount ? ' · ' + filterCount : '');
@@ -191,42 +190,49 @@ export function mountOrders(root, { records }) {
     }
     const visible = items.slice((current-1)*size,current*size);
     list.innerHTML = `<div class="bd-panel"><div class="bd-scroll"><table class="bd-table"><thead><tr>
-      <th><input type="checkbox" data-all aria-label="Выбрать страницу" ${!visible.length ? 'disabled' : ''}></th>
       ${['№ заказа','Клиент','Дата создания','Товары','Сумма','Статус заказа','Оплата','Действия'].map(v=>`<th>${v}</th>`).join('')}
-      </tr></thead><tbody>${visible.map(i=>row(i,selected.has(i.id))).join('')}</tbody></table></div>
+      </tr></thead><tbody>${visible.map(row).join('')}</tbody></table></div>
       ${!visible.length ? '<p class="bd-empty">Заказы не найдены</p>' : ''}
-      <footer class="bd-table-footer"><span>${selected.size ? 'Выбрано: '+selected.size+' · ' : ''}Показано ${items.length ? (current-1)*size+1 : 0}–${Math.min(items.length,current*size)} из ${items.length}</span>
+      <footer class="bd-table-footer"><span>Показано ${items.length ? (current-1)*size+1 : 0}–${Math.min(items.length,current*size)} из ${items.length}</span>
       <div class="bd-pager">${[['«',1,'Первая'],['‹',current-1,'Предыдущая']].map(([v,n,label])=>pageButton(v,n,label,current===1)).join('')}
       <span class="bd-page-number">${current}</span>${[['›',current+1,'Следующая'],['»',pages,'Последняя']].map(([v,n,label])=>pageButton(v,n,label,current===pages)).join('')}</div></footer></div>`;
-    const count = visible.filter(i=>selected.has(i.id)).length;
-    const all = list.querySelector('[data-all]');
-    all.checked = count > 0 && count === visible.length;
-    all.indeterminate = count > 0 && count < visible.length;
   }
   function pageButton(label,n,name,disabled) {
     return `<button class="bd-button" data-page="${n}" aria-label="${name} страница" ${disabled?'disabled':''}>${label}</button>`;
   }
   function edit(item, initialStatus) {
-    const today = new Date();
-    const date = [today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+    const date = localDate();
     const dialog = showDialog(page,{title:item?'Редактировать заказ':'Новый заказ',
       content:order.form(item || {date,status:initialStatus}) + `<label class="bd-field">Комментарий<textarea class="bd-input" name="notes" maxlength="2000">${esc(item?.notes)}</textarea></label>`,
       submitLabel:'Сохранить', onSubmit(data) {
         const entry = order.read(data);
         if (!entry.number || !entry.client) throw new Error('Введите номер заказа и клиента.');
-        if (item) records.update(item.id,entry); else records.create(entry);
+        if (records.list().some(existing => existing.id !== item?.id
+          && existing.number.trim().toLocaleLowerCase() === entry.number.toLocaleLowerCase())) {
+          throw new Error('Заказ с таким номером уже существует.');
+        }
+        if (item) records.update(item.id, entry);
+        else {
+          records.create(entry);
+          current = 1;
+        }
         return render;
       }});
     prepareOrderForm(dialog);
   }
   function remove(item) {
+    if (item.paidOn) {
+      showDialog(page, { title: 'У заказа есть оплата', content: '<p>Измените статус оплаты перед удалением. Связанная операция будет снята с учёта.</p>' });
+      return;
+    }
     showDialog(page,{title:'Удалить заказ?',content:`<p>Удалить заказ ${esc(item.number)}?</p>`,submitLabel:'Удалить',submitClass:'bd-button--danger',
-      onSubmit(){records.delete(item.id);selected.delete(item.id);return render;}});
+      onSubmit(){records.delete(item.id);return render;}});
   }
   function inspect(item) {
     const d = details(item);
     showDialog(page,{title:'Заказ '+item.number,content:`<dl class="bd-details">${Object.entries({
       Клиент:item.client,'Дата создания':displayDate(item.date),'Статус заказа':orderStatus[item.status],Оплата:paymentStatus[item.payment],
+      ...(item.paidOn ? { 'Дата оплаты': displayDate(item.paidOn), 'Получено': currency.format(item.paidAmount) } : {}),
       Товары:orderLines(item).map(l=>l.title+' × '+l.quantity+' · '+currency.format(l.price)).join('; '),Сумма:d.amount,Комментарий:item.notes || '—'
     }).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`,submitLabel:'Редактировать',onSubmit:()=>()=>edit(item)});
   }
@@ -304,10 +310,6 @@ export function mountOrders(root, { records }) {
     if(button?.dataset.view){view=button.dataset.view;return render();}
     if(button?.dataset.page){current=Number(button.dataset.page);return render();}
     const record=el.closest('[data-id]');
-    if(el.matches('[data-all],[data-select]')){
-      const ids=record?[record.dataset.id]:[...list.querySelectorAll('tr[data-id]')].map(r=>r.dataset.id);
-      ids.forEach(id=>el.checked?selected.add(id):selected.delete(id));return render();
-    }
     if(!record) return;
     const item=records.list().find(i=>i.id===record.dataset.id);
     if(button?.hasAttribute('data-menu')) return openMenu(item,button);

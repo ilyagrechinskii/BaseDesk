@@ -6,13 +6,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function sendJson(base, { path, method, userId, body }, signal) {
+export async function sendJson(base, { path, method, token, body }, signal) {
   if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) throw new TypeError('Недопустимый метод.');
   if (!/^\/(?!\/)/.test(path) || /[\\#]/.test(path)) throw new TypeError('Нужен относительный маршрут API.');
   const url = new URL(base + path);
   if (!url.href.startsWith(base + '/')) throw new TypeError('Недопустимый маршрут API.');
   const headers = { Accept: 'application/json' };
-  if (userId) headers['X-BaseDesk-User'] = userId;
+  if (token) headers.Authorization = 'Bearer ' + token;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const json = body === undefined ? undefined : JSON.stringify(body);
   const timeout = AbortSignal.timeout(8000);

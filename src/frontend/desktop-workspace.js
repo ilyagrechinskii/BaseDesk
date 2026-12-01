@@ -35,8 +35,19 @@ export function desktopWorkspace(userId) {
     },
     connectSection(_, key) {
       const value = current();
-      const result = section(key, value.sections.length);
-      value.sections.push(result);
+      let result = value.sections.find(item => item.key === key);
+      if (!result) {
+        result = section(key, value.sections.length);
+        value.sections.push(result);
+      }
+      result.enabled = true;
+      localStorage.setItem(storageKey, JSON.stringify(value));
+      return result;
+    },
+    disconnectSection(_, key) {
+      const value = current();
+      const result = value.sections.find(item => item.key === key);
+      result.enabled = false;
       localStorage.setItem(storageKey, JSON.stringify(value));
       return result;
     },

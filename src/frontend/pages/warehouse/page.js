@@ -4,18 +4,31 @@ const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB
 const statuses = { success: 'В наличии', warning: 'Мало', danger: 'Нет в наличии' };
 const status = product => product.quantity === 0 ? 'danger' : product.quantity <= product.minimum ? 'warning' : 'success';
 
-export function mountWarehousePage(root, { records }) {
+const categoriesList = ['Электроника', 'Мебель', 'Канцелярия', 'Прочее'];
+const electronics = new Set(['Ноутбуки', 'Компьютеры', 'Мониторы', 'Аксессуары', 'Оргтехника']);
+function normalizeProduct(product) {
+  const category = electronics.has(product.category) ? 'Электроника' : product.category;
+  return { ...product, category: categoriesList.includes(category) ? category : 'Прочее' };
+}
+
+export function mountWarehousePage(root, { records, viewState = {} }) {
   root.innerHTML = `<section class="bd-page">
     <header class="bd-page-header">
       <a class="bd-button bd-button--icon" href="#home" aria-label="На главную">${icon('back')}</a>
       <div class="bd-page-header__main"><h1>Склад</h1><p class="bd-muted">Управление товарами и складскими остатками.</p></div>
       <button class="bd-button bd-button--primary" data-add type="button">${icon('plus')}Добавить</button>
     </header>
-    <div class="bd-toolbar bd-panel">
-      <label class="bd-field-icon">${icon('search')}<input class="bd-input" data-search type="search" placeholder="Поиск товаров…" aria-label="Поиск товаров"></label>
-      <button class="bd-button" data-filters type="button" aria-expanded="false">${icon('filter')}Фильтры</button>
+    <div class="bd-toolbar bd-panel bd-record-toolbar">
+      <div class="bd-record-toolbar__views" role="group" aria-label="Представление склада">
+        <button class="bd-button" data-warehouse-view="table" type="button">${icon('table')}Таблица</button>
+        <button class="bd-button" data-warehouse-view="cards" type="button">${icon('layers')}Карточки</button>
+      </div>
+      <div class="bd-record-toolbar__controls">
+        <label class="bd-field-icon bd-record-search">${icon('search')}<input class="bd-input" data-search type="search" placeholder="Поиск товаров…" aria-label="Поиск товаров"></label>
+        <button class="bd-button" data-filters type="button" aria-expanded="false" aria-controls="warehouse-filters">${icon('filter')}Фильтры</button>
+      </div>
     </div>
-    <div class="bd-toolbar bd-panel" data-filter-panel hidden>
+    <div class="bd-toolbar bd-panel" id="warehouse-filters" data-filter-panel hidden>
       <label class="bd-field">Категория<select class="bd-input" data-category></select></label>
       <label class="bd-field">Наличие<select class="bd-input" data-stock><option value="">Все остатки</option>
         ${Object.entries(statuses).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}
@@ -24,11 +37,12 @@ export function mountWarehousePage(root, { records }) {
     <section class="bd-panel bd-warehouse">
       <div class="bd-scroll">
         <table class="bd-table">
-          <thead><tr><th><input type="checkbox" data-all aria-label="Выбрать товары на странице"></th>
+          <thead><tr>
             <th>Название</th><th>Артикул</th><th>Категория</th><th>Количество</th><th>Цена</th><th>Наличие</th><th>Действия</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
+      <div class="bd-warehouse-cards" data-cards hidden></div>
       <p class="bd-empty" data-empty hidden></p>
       <footer class="bd-table-footer"></footer>
     </section>
@@ -46,19 +60,22 @@ export function mountWarehousePage(root, { records }) {
   const footer = by('footer');
   const menu = by('[data-menu]');
   const categories = by('[data-category]');
-  const selection = new Set();
   const listeners = new AbortController();
-  let items = records.list();
-  let page = 1;
-  let size = 10;
+  let items = records.list().map(normalizeProduct);
+  let { page = 1, size = 10, view = 'table' } = viewState;
   let trigger = null;
-  let visible = [];
 
-  function updateSelection() {
-    const checked = visible.filter(item => selection.has(item.id)).length;
-    by('[data-all]').checked = checked > 0 && checked === visible.length;
-    by('[data-all]').indeterminate = checked > 0 && checked < visible.length;
-  }
+  categories.innerHTML = '<option value="">Все категории</option>'
+    + categoriesList.map(value => `<option>${esc(value)}</option>`).join('');
+  categories.value = viewState.category ?? '';
+  by('[data-search]').value = viewState.query ?? '';
+  by('[data-stock]').value = viewState.stock ?? '';
+  by('[data-filter-panel]').hidden = !(viewState.showFilters ?? false);
+  by('[data-filters]').setAttribute('aria-expanded', String(!by('[data-filter-panel]').hidden));
+
+  const moreButton = item => `<button type="button" class="bd-button bd-button--icon" aria-label="Действия с товаром ${esc(item.name)}" aria-expanded="false" data-more>⋯</button>`;
+  const nameButton = item => `<button type="button" class="bd-warehouse__name" data-view>${esc(item.name)}</button>`;
+  const pill = item => `<span class="bd-pill bd-pill--${status(item)}">${statuses[status(item)]}</span>`;
 
   function closeMenu(focus = false) {
     menu.hidden = true;
@@ -69,34 +86,41 @@ export function mountWarehousePage(root, { records }) {
 
   function render() {
     closeMenu();
-    const category = categories.value;
-    const options = [...new Set(items.map(item => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
-    categories.innerHTML = '<option value="">Все категории</option>' + options.map(value => `<option>${esc(value)}</option>`).join('');
-    if (options.includes(category)) categories.value = category;
-
-    const query = by('[data-search]').value.trim().toLowerCase();
+      const query = by('[data-search]').value.trim().toLowerCase();
     const stock = by('[data-stock]').value;
     const filtered = items.filter(item => (!categories.value || item.category === categories.value) &&
       (!stock || status(item) === stock) && [item.name, item.sku, item.category].some(value => value.toLowerCase().includes(query)));
     page = Math.min(page, Math.max(1, Math.ceil(filtered.length / size)));
-    visible = filtered.slice((page - 1) * size, page * size);
+    const visible = filtered.slice((page - 1) * size, page * size);
+    Object.assign(viewState, { page, size, view, query: by('[data-search]').value, stock, category: categories.value });
+    const cards = by('[data-cards]');
+    cards.hidden = view !== 'cards';
+    by('.bd-scroll').hidden = view !== 'table';
+    pageRoot.querySelectorAll('[data-warehouse-view]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.warehouseView === view)));
 
     body.innerHTML = visible.map(item => `<tr data-id="${esc(item.id)}">
-      <td><input type="checkbox" data-select aria-label="Выбрать ${esc(item.name)}" ${selection.has(item.id) ? 'checked' : ''}></td>
-      <td><button type="button" class="bd-warehouse__name" data-view>${esc(item.name)}</button></td>
-      <td>${esc(item.sku || '—')}</td><td>${esc(item.category || '—')}</td><td>${item.quantity}</td><td>${money.format(item.price)}</td>
-      <td><span class="bd-pill bd-pill--${status(item)}">${statuses[status(item)]}</span></td>
-      <td><button type="button" class="bd-button bd-button--icon" aria-label="Действия с товаром ${esc(item.name)}" aria-expanded="false" data-more>⋯</button></td>
+      <td>${nameButton(item)}</td>
+      <td class="bd-warehouse-sku">${esc(item.sku || '—')}</td>
+      <td class="bd-warehouse-value">${esc(item.category)}</td>
+      <td class="bd-warehouse-value">${item.quantity}</td>
+      <td class="bd-warehouse-value">${money.format(item.price)}</td>
+      <td class="bd-warehouse-value">${pill(item)}</td>
+      <td>${moreButton(item)}</td>
     </tr>`).join('');
+    cards.innerHTML = visible.map(item => `<article class="bd-panel bd-stock-card" data-id="${esc(item.id)}">
+      <div>${nameButton(item)}${moreButton(item)}</div>
+      <p class="bd-muted">${esc(item.category)} · ${esc(item.sku || 'Без артикула')}</p>
+      <div><strong>${money.format(item.price)}</strong><span>Остаток: ${item.quantity}</span></div>
+      ${pill(item)}</article>`).join('');
     const empty = by('[data-empty]');
     empty.hidden = filtered.length > 0;
     empty.textContent = items.length ? 'Товары по заданным условиям не найдены.' : 'На складе пока нет товаров.';
     footer.innerHTML = pager(page, size, filtered.length);
-    updateSelection();
   }
 
   function saved(message) {
-    items = records.list();
+    items = records.list().map(normalizeProduct);
     render();
     by('[data-result]').textContent = message;
   }
@@ -127,6 +151,10 @@ export function mountWarehousePage(root, { records }) {
       validate(values) {
         const errors = {};
         if (!stockOnly && !String(values.get('name') ?? '').trim()) errors.name = 'Введите название товара.';
+        const sku = String(values.get('sku') ?? '').trim().toLocaleLowerCase();
+        if (sku && items.some(row => row.id !== item?.id && row.sku?.trim().toLocaleLowerCase() === sku)) {
+          errors.sku = 'Товар с таким артикулом уже существует.';
+        }
         const count = Number(values.get('quantity'));
         if (!Number.isSafeInteger(count) || count < 0) errors.quantity = 'Укажите целое количество.';
         if (!stockOnly && !(Number(values.get('price')) >= 0)) errors.price = 'Укажите цену.';
@@ -172,7 +200,6 @@ export function mountWarehousePage(root, { records }) {
       successMessage: 'Товар удалён.',
       onSubmit() {
         records.delete(item.id);
-        selection.delete(item.id);
         saved('Товар удалён.');
       },
     });
@@ -183,6 +210,7 @@ export function mountWarehousePage(root, { records }) {
     const panel = by('[data-filter-panel]');
     panel.hidden = !panel.hidden;
     event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+    viewState.showFilters = !panel.hidden;
   };
   for (const selector of ['[data-search]', '[data-category]', '[data-stock]']) {
     by(selector).oninput = () => { page = 1; render(); };
@@ -194,19 +222,11 @@ export function mountWarehousePage(root, { records }) {
   };
   footer.onchange = event => { size = Number(event.target.value); page = 1; render(); };
 
-  by('[data-all]').onchange = event => {
-    visible.forEach(item => event.target.checked ? selection.add(item.id) : selection.delete(item.id));
-    render();
-    by('[data-all]').focus();
-  };
-  body.onchange = event => {
-    const id = event.target.closest('tr').dataset.id;
-    if (event.target.checked) selection.add(id);
-    else selection.delete(id);
-    updateSelection();
-  };
-  body.onclick = event => {
-    const row = event.target.closest('tr[data-id]');
+  pageRoot.querySelectorAll('[data-warehouse-view]').forEach(button => {
+    button.onclick = () => { view = button.dataset.warehouseView; render(); };
+  });
+  by('.bd-warehouse').onclick = event => {
+    const row = event.target.closest('[data-id]');
     if (!row || event.target.closest('input')) return;
     const item = items.find(record => record.id === row.dataset.id);
     const button = event.target.closest('[data-more]');

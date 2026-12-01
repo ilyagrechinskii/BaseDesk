@@ -7,19 +7,29 @@ function segment(value) {
   return encodeURIComponent(value);
 }
 
-export function createApi(userId) {
+export function createApi(token, onUnauthorized) {
   async function request(path, { method = 'GET', body, signal } = {}) {
     signal?.throwIfAborted();
-    const input = { method, path, body, userId };
+    const input = { method, path, body, token };
     const bridge = globalThis.baseDeskApi;
-    if (!bridge?.requestJson) return sendJson(apiBaseUrl(globalThis.baseDeskConfig?.apiBaseUrl), input, signal);
+    if (!bridge?.requestJson) {
+      try {
+        return await sendJson(apiBaseUrl(globalThis.baseDeskConfig?.apiBaseUrl), input, signal);
+      } catch (error) {
+        if (error.status === 401) onUnauthorized?.();
+        throw error;
+      }
+    }
     const id = crypto.randomUUID();
     const abort = () => bridge.cancelRequest(id);
     signal?.addEventListener('abort', abort, { once: true });
     try {
       const result = await bridge.requestJson(id, input);
       signal?.throwIfAborted();
-      if (!result.ok) throw new ApiError(result.error.message, result.error);
+      if (!result.ok) {
+        if (result.error.status === 401) onUnauthorized?.();
+        throw new ApiError(result.error.message, result.error);
+      }
       return result.value;
     } catch (error) {
       signal?.throwIfAborted();
@@ -45,6 +55,9 @@ export function createApi(userId) {
   return {
     request,
     health: signal => request('/health', { signal }),
+    signIn: (email, password) => request('/auth/session', { method: 'POST', body: { email, password } }),
+    register: (email, password) => request('/auth/accounts', { method: 'POST', body: { email, password } }),
+    endSession: () => request('/auth/session', { method: 'DELETE' }),
     current: signal => request('/organizations/current', { signal }),
     createOrganization: (body, signal) => request('/organizations', { method: 'POST', body, signal }),
     organization(id) {
@@ -61,6 +74,7 @@ export function createApi(userId) {
       };
     },
     connectSection: (id, key, signal) => request('/workspaces/' + segment(id) + '/sections/' + segment(key), { method: 'PUT', signal }),
+    disconnectSection: (id, key, signal) => request('/workspaces/' + segment(id) + '/sections/' + segment(key), { method: 'DELETE', signal }),
     records(workspaceId, resource) {
       const path = '/workspaces/' + segment(workspaceId) + '/' + resourceName(resource);
       const records = collection(path, id => path + '/' + id);

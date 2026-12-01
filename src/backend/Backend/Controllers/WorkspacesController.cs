@@ -36,7 +36,15 @@ public sealed class WorkspacesController(BaseDeskDb db) : WorkspaceControllerBas
 
         var existing = Db.Sections.Where(item => item.WorkspaceId == workspaceId && item.Type == key);
         var section = await existing.SingleOrDefaultAsync(ct);
-        if (section is not null) return Ok(SectionDto(section));
+        if (section is not null)
+        {
+            if (!section.Enabled)
+            {
+                section.Enabled = true;
+                await Db.SaveChangesAsync(ct);
+            }
+            return Ok(SectionDto(section));
+        }
 
         section = NewSection(workspaceId, key);
         Db.Sections.Add(section);
@@ -46,7 +54,28 @@ public sealed class WorkspacesController(BaseDeskDb db) : WorkspaceControllerBas
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            section = await existing.AsNoTracking().SingleAsync(ct);
+            Db.Entry(section).State = EntityState.Detached;
+            section = await existing.SingleAsync(ct);
+            if (!section.Enabled)
+            {
+                section.Enabled = true;
+                await Db.SaveChangesAsync(ct);
+            }
+        }
+        return Ok(SectionDto(section));
+    }
+
+    [HttpDelete("sections/{key}")]
+    public async Task<IActionResult> Disconnect(Guid workspaceId, SectionType key, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(key)) return Problem(statusCode: 400, title: "Неизвестный раздел.");
+        if (!await Workspaces.AnyAsync(item => item.Id == workspaceId, ct)) return NotFound();
+        var section = await Db.Sections.SingleOrDefaultAsync(item => item.WorkspaceId == workspaceId && item.Type == key, ct);
+        if (section is null) return NotFound();
+        if (section.Enabled)
+        {
+            section.Enabled = false;
+            await Db.SaveChangesAsync(ct);
         }
         return Ok(SectionDto(section));
     }

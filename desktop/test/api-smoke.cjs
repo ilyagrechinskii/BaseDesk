@@ -16,7 +16,11 @@ const calls = [];
 const server = http.createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
-  calls.push([req.method, req.url, req.headers['x-basedesk-user'], body]);
+  calls.push([req.method, req.url, req.headers.authorization, body]);
+  if (req.method === 'POST' && ['/api/auth/accounts', '/api/auth/session'].includes(req.url)) {
+    res.writeHead(req.url.endsWith('/accounts') ? 201 : 200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ userId: 'account-1', email: 'account@example.test', token: 'new-session' }));
+  }
   if (req.url.endsWith('/invalid')) return res.end('invalid');
   if (req.url.endsWith('/fail')) {
     res.writeHead(422, { 'Content-Type': 'application/problem+json' });
@@ -40,7 +44,7 @@ app.whenReady().then(async () => {
     await window.loadFile(path.resolve(__dirname, '../../src/frontend/index.html'));
     const run = code => window.webContents.executeJavaScript(`(async () => {
       const { createApi, ApiError } = await import('./api.js');
-      const api = createApi('user-1');
+      const api = createApi('smoke-session');
       ${code}
     })()`);
     const result = await run(`
@@ -58,11 +62,16 @@ app.whenReady().then(async () => {
       async function error(path) {
         try { await api.request(path); } catch (e) { return [e instanceof ApiError, e.kind, e.status, e.message]; }
       }
+      const invalid = await error('/invalid');
+      const failed = await error('/fail');
+      const publicApi = createApi();
+      const registered = await publicApi.register('account@example.test', 'ExampleOnlyPassword');
+      const signedIn = await publicApi.signIn('account@example.test', 'ExampleOnlyPassword');
       return [list, created.name, deleted === undefined, empty === undefined, status.status,
-        await error('/fail'), await error('/invalid')];
+        failed, invalid, registered.token, signedIn.token];
     `);
     assert.deepEqual(result, [[], 'Илья', true, true, 'done', [true,'http',422,'Введите имя'],
-      [true,'format',200,'Сервер вернул некорректный JSON.']]);
+      [true,'format',200,'Сервер вернул некорректный JSON.'], 'new-session', 'new-session']);
     assert.deepEqual(calls.slice(0,7).map(([verb,url]) => [verb,url]), [
       ['GET','/api/workspaces/workspace-1/clients'], ['POST','/api/workspaces/workspace-1/clients'],
       ['PUT','/api/tasks/task-1'], ['PATCH','/api/organizations/org-1'], ['DELETE','/api/tasks/task-1'],
@@ -70,7 +79,10 @@ app.whenReady().then(async () => {
       ['PATCH','/api/workspaces/workspace-1/tasks/task-1/status'],
     ]);
     assert.deepEqual(JSON.parse(calls[6][3]), { status: 'done' });
-    assert.ok(calls.every(call => call[2] === 'user-1'));
+    assert.ok(calls.slice(0, -2).every(call => call[2] === 'Bearer smoke-session'));
+    assert.deepEqual(calls.slice(-2).map(([method, url, authorization]) => [method, url, authorization]), [
+      ['POST', '/api/auth/accounts', undefined], ['POST', '/api/auth/session', undefined],
+    ]);
     await new Promise(resolve => server.close(resolve));
     assert.equal(await run("try { await api.health(); } catch (e) { return e.kind; }"), 'network');
     console.log('Electron API smoke: PASS');

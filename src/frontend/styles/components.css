@@ -28,7 +28,7 @@ h2 { font-size: 18px; }
 }
 .bd-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--bd-heading); font-size: 22px; font-weight: 700; }
 .bd-brand svg { width: 34px; height: 34px; }
-:is(.bd-button, :where(.clients-page) .btn, :where(.clients-page) .tab, .tasks-page__button, .tasks-page__view, .tasks-page__page-button, :where(.base-home-container) .btn) {
+:is(.bd-button, :where(.clients-page) .btn, .tasks-page__button, .tasks-page__page-button, :where(.base-home-container) .btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -44,7 +44,7 @@ h2 { font-size: 18px; }
   text-decoration: none;
   font-weight: 700;
 }
-:is(.bd-button, :where(.clients-page) .btn, .tasks-page__button, .tasks-page__view, .tasks-page__page-button, :where(.base-home-container) .btn):hover:not(:disabled) { background: var(--bd-primary-soft); }
+:is(.bd-button, :where(.clients-page) .btn, .tasks-page__button, .tasks-page__page-button, :where(.base-home-container) .btn):hover:not(:disabled) { background: var(--bd-primary-soft); }
 button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: default; }
 :is(.bd-button--primary, .tasks-page__button--primary, :where(.base-home-container) .btn--primary) { color: white; background: var(--bd-primary); border-color: var(--bd-primary); }
 :is(.bd-button--primary, .tasks-page__button--primary, :where(.base-home-container) .btn--primary):hover:not(:disabled) { background: var(--bd-primary-text); }
@@ -88,6 +88,24 @@ input[type=checkbox] { accent-color: var(--bd-primary); width: var(--bd-checkbox
   padding: var(--bd-space-3);
 }
 .bd-toolbar { margin-bottom: var(--bd-space-3); justify-content: flex-end; }
+.bd-record-toolbar { justify-content: space-between; padding-block: var(--bd-space-2); }
+.bd-record-toolbar__views, .bd-record-toolbar__controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bd-space-2);
+  min-width: 0;
+}
+.bd-record-toolbar__controls { flex: 1 1 270px; max-width: 350px; margin-inline-start: auto; }
+.bd-record-toolbar__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bd-space-2);
+  padding-inline: var(--bd-space-2);
+  color: var(--bd-text-muted);
+  font-weight: 700;
+}
+.bd-record-search { flex: 1 1 150px; min-width: min(100%, 150px); }
 .bd-scroll { overflow-x: auto; }
 .bd-table { width: 100%; border-collapse: collapse; text-align: left; }
 :is(.bd-table, .clients-page table, .tasks-page__table) :is(th, td) { height: var(--bd-row-height); font-size: var(--bd-table-font); padding: 6px 10px; border-bottom: 1px solid var(--bd-border); }
@@ -125,23 +143,8 @@ input[type=checkbox] { accent-color: var(--bd-primary); width: var(--bd-checkbox
   min-width: var(--bd-compact-height); padding: 0 8px;
 }
 .bd-pager select { width: auto; }
-:is(.order-search, .tasks-page__search, .clients-page .search) {
-  display: inline-flex; align-items: center; gap: var(--bd-space-2);
-  width: min(100%, 270px); min-width: 0; height: var(--bd-control-height);
-  padding: 0 12px; background: var(--bd-surface); color: var(--bd-text-muted);
-  border: 1px solid var(--bd-border-control); border-radius: var(--bd-radius-sm);
-}
-:is(.order-search, .tasks-page__search, .clients-page .search) input {
-  width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--bd-text); font: inherit;
-}
-:is(.order-search, .tasks-page__search, .clients-page .search):focus-within {
-  outline: 2px solid var(--bd-primary); outline-offset: 3px;
-}
-:is(.order-search, .tasks-page__search, .clients-page .search) input:focus-visible { outline: none; }
-:is(.bd-toolbar, .clients-page .toolbar, .tasks-page__toolbar) {
-  background: var(--bd-surface-soft); border: 1px solid var(--bd-border); border-radius: var(--bd-radius);
-}
-:is(:where(.clients-page) .tab, .tasks-page__view--active, .tasks-page__page-button--active, .bd-button[aria-pressed=true]) {
+.bd-toolbar { background: var(--bd-surface-soft); border: 1px solid var(--bd-border); border-radius: var(--bd-radius); }
+:is(.tasks-page__page-button--active, .bd-button[aria-pressed=true]) {
   color: var(--bd-active-tab-text); background: var(--bd-active-tab-bg);
 }
 /* --- Общие состояния диалогов --- */

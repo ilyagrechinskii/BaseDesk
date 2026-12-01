@@ -1,4 +1,3 @@
-.orders .bd-toolbar { justify-content:flex-start; flex-wrap:wrap; padding:10px; }
 .orders small { display:block; color:var(--bd-text-muted); font-size:var(--bd-font-small); }
 .orders .order-summary { max-width:13vw; overflow:hidden; text-overflow:ellipsis; }
 .order-link { background:none; border:none; color:inherit; font:inherit; padding:0; cursor:pointer; }
@@ -23,5 +22,3 @@
 .order-card:active { cursor:grabbing; }
 .order-card.is-dragging { opacity:.55; }
 .order-lane.is-drop-target { outline:2px solid var(--bd-primary); outline-offset:-2px; }
-
-.order-search { margin-left: auto; }
