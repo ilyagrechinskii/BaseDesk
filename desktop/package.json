@@ -7,6 +7,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test:api": "electron test/api-smoke.cjs",
     "build:win": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
@@ -15,7 +16,7 @@
   },
   "build": {
     "appId": "io.basedesk.desktop",
-    "files": ["main.js", "package.json"],
+    "files": ["main.js", "preload.js", "ipc/**", "package.json"],
     "extraResources": [{ "from": "../src/frontend", "to": "frontend" }],
     "win": { "target": "nsis" }
   }

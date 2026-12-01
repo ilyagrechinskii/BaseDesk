@@ -1,3 +1,9 @@
-window.addEventListener('DOMContentLoaded', () => {
-  // Безопасный контекст предзагрузки
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('baseDeskApi', {
+  requestJson: (id, input) => ipcRenderer.invoke('backend:request', id, input),
+  cancelRequest: id => ipcRenderer.send('backend:cancel', id),
+  getAppMeta: () => ipcRenderer.invoke('app:get-meta'),
+  getBackendConfig: () => ipcRenderer.invoke('backend:get-config'),
+  checkBackendHealth: () => ipcRenderer.invoke('backend:check-health'),
 });

@@ -16,7 +16,7 @@
 .bd-login__card header h1 { margin: 18px 0 7px; }
 .bd-login__form { display: grid; gap: var(--bd-space-4); }
 .bd-login__form .bd-button--primary { margin-top: 6px; }
-.bd-login__form input { min-height: 48px; }
+
 .bd-login__caption { color: var(--bd-text-muted); font-size: var(--bd-font-small); text-align: center; }
 .bd-onboarding > main { width: 100%; }
 .bd-shell { display: grid; grid-template-columns: 202px minmax(0, 1fr); min-height: 100vh; }
@@ -54,3 +54,12 @@
   .bd-home-grid { grid-template-columns: minmax(0, 1fr); }
   .bd-mock-board { grid-template-columns: minmax(0, 1fr); }
 }
+.finance-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:var(--bd-space-3);margin-bottom:var(--bd-space-4)}
+.finance-metric {display:flex;align-items:center;gap:var(--bd-space-4);padding:16px}
+.finance-metric strong {display:block;font-size:22px}
+.finance [data-tone=income] {--metric:var(--bd-success-text);--soft:var(--bd-success-soft)}
+.finance [data-tone=expense] {--metric:var(--bd-danger-text);--soft:var(--bd-danger-soft)}
+.finance [data-tone] strong,.finance td[data-tone] {color:var(--metric);font-weight:700}
+.finance-metric svg {color:var(--metric);background:var(--soft);width:46px;height:46px;padding:12px;border-radius:50%}
+.finance-tools label:first-child {display:flex;align-items:center;gap:8px;margin-right:auto}
+.finance-name {border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;font-weight:600}

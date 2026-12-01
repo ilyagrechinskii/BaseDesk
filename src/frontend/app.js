@@ -6,16 +6,8 @@ async function checkConnection() {
   statusElement.textContent = "Проверяем соединение с backend…";
 
   try {
-    const response = await fetch("/api/health", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000)
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const health = await response.json();
+    const { createApi } = await import('./api.js');
+    const health = await createApi().health();
 
     if (health.application !== "BaseDesk" || health.status !== "ok") {
       throw new Error("Unexpected health response");

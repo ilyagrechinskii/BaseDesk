@@ -1,6 +1,7 @@
-const { app, BrowserWindow, net, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, net, protocol } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { registerAppHandlers } = require('./ipc/appHandlers');
 
 const frontend = app.isPackaged
   ? path.join(process.resourcesPath, 'frontend')
@@ -11,15 +12,24 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
 }]);
 
+let mainWindow;
+registerAppHandlers({ ipcMain, getMainWindow: () => mainWindow, frontend });
+
 function createWindow() {
   const window = new BrowserWindow({
     width: 1280,
     height: 850,
-    minWidth: 520,
+    minWidth: 1024,
+    minHeight: 680,
     title: 'BaseDesk',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
+    }
   });
 
+  mainWindow = window;
+  window.on('closed', () => { mainWindow = null; });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   window.loadURL('basedesk://app/index.html');

@@ -1,3 +1,4 @@
+import { desktopWorkspace, demoSession } from './desktop-workspace.js';
 import { createApi } from './api.js';
 import { renderSidebar } from './components/sidebar.js';
 import { escapeHtml as esc, icon, showDialog } from './components/ui.js';
@@ -13,6 +14,13 @@ import { mountOrders, mountFinances, mountAnalytics, orderSeed, financeSeed } fr
 
 const app = document.querySelector('#app');
 let session = readSession();
+const desktopConfig = await globalThis.baseDeskApi?.getBackendConfig();
+const localDesktop = desktopConfig?.useBackend === false;
+if (localDesktop && !session && !localStorage.getItem('basedesk.desktop.visited')) {
+  session = demoSession;
+  localStorage.setItem('basedesk.session', JSON.stringify(session));
+  localStorage.setItem('basedesk.desktop.visited', '1');
+}
 let api;
 let context;
 let unmount = () => {};
@@ -40,7 +48,7 @@ function login() {
 
 async function loadWorkspace() {
   reset();
-  api = createApi(session.userId);
+  api = localDesktop ? desktopWorkspace(session.userId) : createApi(session.userId);
   app.className = 'bd-onboarding';
   app.innerHTML = '<p role="status">Загружаем рабочее пространство…</p>';
   const { signal } = routeRequests;
@@ -175,8 +183,8 @@ function render() {
     case 'clients': unmount = mountClientsPage(root, options); break;
     case 'tasks': unmount = mountTasksPage(root, options); break;
     case 'warehouse': unmount = mountWarehousePage(root, options); break;
-    case 'orders': mountOrders(root, options); break;
-    case 'finances': mountFinances(root, options); break;
+    case 'orders': unmount = mountOrders(root, options); break;
+    case 'finances': unmount = mountFinances(root, options); break;
     case 'analytics': mountAnalytics(root, stores); break;
     case 'settings':
       root.innerHTML = `<section class="bd-page">

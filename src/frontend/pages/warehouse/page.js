@@ -33,9 +33,9 @@ export function mountWarehousePage(root, { records }) {
       <footer class="bd-table-footer"></footer>
     </section>
     <div class="bd-menu bd-panel" data-menu hidden>
-      <button class="bd-button" data-action="edit" type="button">Редактировать</button>
-      <button class="bd-button" data-action="stock" type="button">Изменить остаток</button>
-      <button class="bd-button" data-action="delete" type="button">Удалить</button>
+      <button class="bd-button" data-action="edit" type="button">${icon('edit')}Редактировать</button>
+      <button class="bd-button" data-action="stock" type="button">${icon('layers')}Изменить остаток</button>
+      <button class="bd-button" data-action="delete" type="button">${icon('trash')}Удалить</button>
     </div>
     <p class="bd-muted" data-result role="status"></p>
   </section>`;

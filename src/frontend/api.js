@@ -1,49 +1,69 @@
-const API = 'http://localhost:5261/api';
+import { apiBaseUrl } from './api-config.mjs';
+import { ApiError, sendJson } from './api-transport.mjs';
+export { ApiError };
+
+function segment(value) {
+  if (typeof value !== 'string' || !value.trim() || ['.', '..'].includes(value)) throw new TypeError('Требуется идентификатор.');
+  return encodeURIComponent(value);
+}
 
 export function createApi(userId) {
   async function request(path, { method = 'GET', body, signal } = {}) {
-    let response;
+    signal?.throwIfAborted();
+    const input = { method, path, body, userId };
+    const bridge = globalThis.baseDeskApi;
+    if (!bridge?.requestJson) return sendJson(apiBaseUrl(globalThis.baseDeskConfig?.apiBaseUrl), input, signal);
+    const id = crypto.randomUUID();
+    const abort = () => bridge.cancelRequest(id);
+    signal?.addEventListener('abort', abort, { once: true });
     try {
-      response = await fetch(API + path, {
-        method,
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
-        headers: {
-          'X-BaseDesk-User': userId,
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      const result = await bridge.requestJson(id, input);
+      signal?.throwIfAborted();
+      if (!result.ok) throw new ApiError(result.error.message, result.error);
+      return result.value;
     } catch (error) {
-      if (signal?.aborted) throw error;
-      throw new Error('Сервер BaseDesk недоступен. Проверьте подключение и повторите попытку.');
+      signal?.throwIfAborted();
+      if (error instanceof ApiError) throw error;
+      throw new ApiError('Не удалось связаться с процессом Electron.', { kind: 'network' });
+    } finally {
+      signal?.removeEventListener('abort', abort);
     }
-
-    if (response.status === 204) return;
-    const payload = await response.json().catch(() => null);
-    if (response.ok && payload !== null) return payload;
-
-    const messages = Object.values(payload?.errors ?? {}).flat();
-    const message = messages.join(' ') || {
-      404: 'Запись не найдена.',
-      503: 'База данных временно недоступна.',
-    }[response.status] || payload?.title || 'Не удалось выполнить запрос.';
-    throw Object.assign(new Error(message), { status: response.status, errors: payload?.errors });
   }
-
+  function collection(path, itemPath) {
+    return {
+      list: async signal => (await request(path, { signal })).items,
+      get: (id, signal) => request(itemPath(segment(id)), { signal }),
+      create: (body, signal) => request(path, { method: 'POST', body, signal }),
+      update: (id, body, signal) => request(itemPath(segment(id)), { method: 'PUT', body, signal }),
+      delete: (id, signal) => request(itemPath(segment(id)), { method: 'DELETE', signal }),
+    };
+  }
+  function resourceName(resource) {
+    if (!['clients', 'tasks'].includes(resource)) throw new TypeError('Неизвестный раздел.');
+    return resource;
+  }
   return {
+    request,
+    health: signal => request('/health', { signal }),
     current: signal => request('/organizations/current', { signal }),
     createOrganization: (body, signal) => request('/organizations', { method: 'POST', body, signal }),
-    connectSection: (workspaceId, key, signal) =>
-      request(`/workspaces/${workspaceId}/sections/${key}`, { method: 'PUT', signal }),
-    records(workspaceId, resource) {
-      const path = `/workspaces/${workspaceId}/${resource}`;
+    organization(id) {
+      const path = '/organizations/' + segment(id);
       return {
-        list: async signal => (await request(path, { signal })).items,
-        get: (id, signal) => request(`${path}/${id}`, { signal }),
-        create: (body, signal) => request(path, { method: 'POST', body, signal }),
-        update: (id, body, signal) => request(`${path}/${id}`, { method: 'PUT', body, signal }),
-        delete: (id, signal) => request(`${path}/${id}`, { method: 'DELETE', signal }),
+        get: signal => request(path, { signal }),
+        patch: (body, signal) => request(path, { method: 'PATCH', body, signal }),
+        sections: signal => request(path + '/sections', { signal }),
+        setSections: (items, signal) => request(path + '/sections', { method: 'PUT', body: { items }, signal }),
+        records(resource) {
+          const name = resourceName(resource);
+          return collection(path + '/' + name, id => '/' + name + '/' + id);
+        },
       };
+    },
+    connectSection: (id, key, signal) => request('/workspaces/' + segment(id) + '/sections/' + segment(key), { method: 'PUT', signal }),
+    records(workspaceId, resource) {
+      const path = '/workspaces/' + segment(workspaceId) + '/' + resourceName(resource);
+      return collection(path, id => path + '/' + id);
     },
   };
 }

@@ -27,6 +27,13 @@
   --bd-danger-text: #a51e37;
   --bd-danger-soft: #ffe3e8;
   --bd-overlay: rgb(16 30 58 / 52%);
+  --bd-row-height: 56px;
+  --bd-head-height: 44px;
+  --bd-compact-height: 32px;
+  --bd-icon-size: 18px;
+  --bd-checkbox-size: 16px;
+  --bd-title-size: 22px;
+  --bd-table-font: 13px;
   --bd-control-height: 40px;
   --bd-font-size: 14px;
   --bd-font-small: 12px;

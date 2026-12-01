@@ -143,22 +143,6 @@
 }
 
 /* Поля ввода */
-.base-input {
-    width: 100%;
-    padding: 12px 16px 12px 42px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
-    font-family: inherit;
-    color: var(--bd-heading);
-    transition: border-color 0.2s;
-}
-
-.base-input:focus {
-    outline: none;
-    border-color: var(--bd-primary);
-}
-
 /* Textarea */
 .base-textarea-wrapper {
     align-items: flex-start;
@@ -166,24 +150,6 @@
 
 .base-textarea-wrapper .base-input-icon {
     top: 12px;
-}
-
-.base-textarea {
-    width: 100%;
-    padding: 12px 16px 12px 42px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
-    font-family: inherit;
-    color: var(--bd-heading);
-    transition: border-color 0.2s;
-    min-height: 100px;
-    resize: vertical;
-}
-
-.base-textarea:focus {
-    outline: none;
-    border-color: var(--bd-primary);
 }
 
 .base-hint {
@@ -350,55 +316,7 @@
     gap: 16px;
 }
 
-.base-home-container .btn {
-    flex: 1;
-    padding: 12px 24px;
-    border-radius: 8px;
-    font-size: 15px;
-    font-weight: 500;
-    cursor: pointer;
-    text-align: center;
-    border: none;
-    transition: background 0.2s;
-    font-family: inherit;
-}
-
-.base-home-container .btn--secondary {
-    background: var(--bd-surface);
-    border: 1px solid #d1d5db;
-    color: #374151;
-}
-
-.base-home-container .btn--secondary:hover {
-    background: #f3f4f6;
-}
-
-.base-home-container .btn--primary {
-    background: var(--bd-primary);
-    color: white;
-}
-
-.base-home-container .btn--primary:hover {
-    background: #1d4ed8;
-}
-/* Состояние наведения (Hover) для кнопок */
-.base-home-container .btn--primary:hover {
-    background: #1d4ed8; /* Чуть темнее синий */
-}
-
-/* Состояние нажатия (Active) */
-.base-home-container .btn--primary:active {
-    background: #1e40af; /* Еще темнее */
-}
-
-/* Неактивная кнопка (Disabled) */
-.base-home-container .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    background: #d1d5db; /* Серый фон */
-    color: #9ca3af;
-    border-color: #d1d5db;
-}
+.base-home-container .btn { flex: 1; }
 .base-error { color: var(--bd-danger-text); }
 .base-input[aria-invalid="true"] { border-color: var(--bd-danger-text); }
 
@@ -418,3 +336,5 @@
 @media (max-width: 580px) {
     .base-cards { grid-template-columns: 1fr; }
 }
+
+.base-input, .base-textarea { padding-left: 42px; }

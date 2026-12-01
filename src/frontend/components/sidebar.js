@@ -4,14 +4,16 @@ const main = { key: 'home', title: 'Главная' };
 const settings = { key: 'settings', title: 'Настройки' };
 const global = [{ key: 'finances', title: 'Финансы' }, { key: 'analytics', title: 'Аналитика' }];
 
-export function renderSidebar({ organization, sections }, session, route) {
+export function renderSidebar({ organization, sections, membership }, session, route) {
+  const role = membership?.userId?.toLowerCase() === session.userId.toLowerCase() ? membership.role : null;
+  const roleName = { owner: 'Владелец', employee: 'Сотрудник' }[String(role).toLowerCase()] || 'Роль не указана';
   function link({ key, title }) {
-    return `<a href="#${escapeHtml(key)}" ${key === route ? 'aria-current="page"' : ''}>${icon(key)}${escapeHtml(title)}</a>`;
+    return `<a href="#${escapeHtml(key)}" ${(key === route || (key === 'home' && sections.some(item => item.key === route))) ? 'aria-current="page"' : ''}>${icon(key)}${escapeHtml(title)}</a>`;
   }
 
   return `<aside class="bd-sidebar">
     ${brand}
-    <nav aria-label="Рабочее пространство">${[main, ...sections, ...global].map(link).join('')}</nav>
+    <nav aria-label="Рабочее пространство">${[main, ...global].map(link).join('')}</nav>
     <div class="bd-sidebar__footer">
       <nav aria-label="Аккаунт">${link(settings)}</nav>
       <div class="bd-account bd-panel">
@@ -20,7 +22,7 @@ export function renderSidebar({ organization, sections }, session, route) {
         <div>
           <strong title="${escapeHtml(organization.name)}">${escapeHtml(organization.name)}</strong>
           <small class="bd-muted" title="${escapeHtml(session.email)}">${escapeHtml(session.email)}</small>
-          <small class="bd-muted">Владелец</small>
+          <small class="bd-muted">${roleName}</small>
         </div>
       </div>
     </div>

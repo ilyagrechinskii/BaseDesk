@@ -1,4 +1,4 @@
-import { escapeHtml as esc } from '../../components/ui.js';
+import { escapeHtml as esc, icon, showDialog } from '../../components/ui.js';
 // Экран «Задачи»: табличное представление и Kanban на общем mock-массиве задач.
 // Импорт модуля ничего не монтирует: страницу запускает preview.js или оболочка приложения.
 
@@ -51,15 +51,15 @@ const TEMPLATE = `
     <div class="tasks-page__toolbar">
       <div class="tasks-page__views" role="group" aria-label="Представление задач">
         <button class="tasks-page__view tasks-page__view--active" type="button" data-role="view-table" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 10v9"/></svg>
+          ${icon('table')}
           Таблица
         </button>
         <button class="tasks-page__view" type="button" data-role="view-kanban" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11v11H8zM5 8v11h11"/></svg>
+          ${icon('kanban')}
           Канбан
         </button>
         <button class="tasks-page__view" type="button" aria-pressed="false" data-role="view-calendar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>
+          ${icon('calendar')}
           Календарь
         </button>
       </div>
@@ -69,9 +69,7 @@ const TEMPLATE = `
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4"/></svg>
           <input class="tasks-page__search-input" type="search" placeholder="Поиск задач..." autocomplete="off" data-role="search">
         </label>
-        <button class="tasks-page__button" type="button" disabled aria-label="Фильтры" title="Появится на следующих этапах">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-        </button>
+        <button class="tasks-page__button" type="button" data-role="filters">${icon('funnel')}Фильтры</button>
       </div>
     </div>
 
@@ -158,18 +156,9 @@ const TEMPLATE = `
     </div>
 
     <div class="tasks-page__menu" role="menu" aria-label="Действия с задачей" data-role="menu" hidden>
-      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="view">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-        Просмотреть
-      </button>
-      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="edit">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>
-        Редактировать
-      </button>
-      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="delete">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>
-        Удалить
-      </button>
+      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="edit">${icon('edit')}Редактировать</button>
+      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="status">${icon('layers')}Изменить статус</button>
+      <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="delete">${icon('trash')}Удалить</button>
     </div>
 
     <dialog class="tasks-page__dialog tasks-page__dialog--form" data-role="form-dialog" aria-labelledby="tasks-form-title">
@@ -381,6 +370,22 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
   }
   let saving = false;
   let loaded = !records;
+  let filterStatus = '', filterPriority = '';
+  function options(labels, current) {
+    return Object.entries(labels).map(([key,label]) =>
+      `<option value="${key}" ${current === key ? 'selected' : ''}>${label}</option>`).join('');
+  }
+  const filters = root.querySelector('[data-role=filters]');
+  listen(filters, 'click', () => showDialog(page, {
+    title: 'Фильтры задач',
+    content: `<label class="bd-field">Статус<select class="bd-input" name="status"><option value="">Все статусы</option>${options(STATUS_LABELS,filterStatus)}</select></label>
+      <label class="bd-field">Приоритет<select class="bd-input" name="priority"><option value="">Все приоритеты</option>${options(PRIORITY_LABELS,filterPriority)}</select></label>`,
+    submitLabel: 'Применить', onSubmit(data) {
+      filterStatus = data.get('status'); filterPriority = data.get('priority'); state.page = 1;
+      filters.setAttribute('aria-pressed', String(Boolean(filterStatus || filterPriority)));
+      return render;
+    },
+  }));
   const month = new Date();
   month.setDate(1);
 
@@ -395,7 +400,7 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     elements.add.disabled = true;
     elements.card.hidden = true;
     try {
-      state.tasks = await records.list(requests.signal);
+      state.tasks = (await records.list(requests.signal)).slice().sort((a,b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       if (requests.signal.aborted) return;
       loaded = true;
       elements.add.disabled = false;
@@ -456,12 +461,9 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
 
   function getFilteredTasks() {
     const query = state.query.trim().toLowerCase();
-    if (!query) {
-      return state.tasks;
-    }
-    return state.tasks.filter((task) =>
-      [task.title, task.assignee].some((value) => typeof value === 'string' && value.toLowerCase().includes(query)),
-    );
+    return state.tasks.filter(task => (!filterStatus || filterStatus === task.status)
+      && (!filterPriority || filterPriority === task.priority)
+      && [task.title, task.assignee].some(value => String(value || '').toLowerCase().includes(query)));
   }
 
   function render() {
@@ -782,21 +784,25 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     const count = new Date(year, index + 1, 0).getDate();
     const offset = (month.getDay() + 6) % 7;
     const tasks = getFilteredTasks();
-    const cells = Array.from({ length: count + offset }, (_, position) => {
+    const cells = Array.from({ length: Math.ceil((count + offset) / 7) * 7 }, (_, position) => {
       const day = position - offset + 1;
-      if (day < 1) return '<div class="bd-calendar__cell" aria-hidden="true"></div>';
+      if (day < 1 || day > count) return '<div class="bd-calendar__cell bd-muted" aria-hidden="true">' + new Date(year,index,day).getDate() + '</div>';
       const date = year + '-' + String(index + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
       const entries = tasks.filter(task => task.dueDate === date).map(task =>
-        '<button type="button" class="bd-button" data-calendar-task="' + esc(task.id) + '">' + esc(task.title) + '</button>');
+        '<button type="button" class="bd-button calendar-task" data-status="' + esc(task.status) + '" title="' + esc(task.title) + '" data-calendar-task="' + esc(task.id) + '">' + esc(task.title) + '</button>');
       return '<div class="bd-calendar__cell"><time datetime="' + date + '">' + day + '</time>' + entries.join('') + '</div>';
     });
-    calendar.innerHTML = '<div class="bd-toolbar"><button class="bd-button bd-button--icon" data-month="-1" aria-label="Предыдущий месяц">‹</button>' +
-      '<h2>' + month.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) + '</h2>' +
-      '<button class="bd-button bd-button--icon" data-month="1" aria-label="Следующий месяц">›</button></div>' +
+    const label = month.toLocaleString('ru-RU',{month:'long'});
+    calendar.innerHTML = '<div class="bd-toolbar calendar-nav"><button class="bd-button" data-month="-1" aria-label="Предыдущий месяц">‹</button>' +
+      '<button class="bd-button" data-month="1" aria-label="Следующий месяц">›</button><button class="bd-button" data-today>Сегодня</button>' +
+      '<label class="calendar-month"><span>' + label[0].toUpperCase() + label.slice(1) + ' ' + year + '</span>' + icon('chevronDown') + '<input type="month" aria-label="Выбрать месяц" value="' + year + '-' + String(index+1).padStart(2,'0') + '"></label></div>' +
       '<div class="bd-calendar">' + ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => '<span>' + day + '</span>').join('') + cells.join('') + '</div>';
   }
 
   listen(calendar, 'click', event => {
+    if(event.target.closest('[data-today]')) {
+      const now = new Date(); month.setFullYear(now.getFullYear(), now.getMonth(), 1); renderCalendar(); return;
+    }
     const monthButton = event.target.closest('[data-month]');
     if (monthButton) {
       month.setMonth(month.getMonth() + Number(monthButton.dataset.month));
@@ -805,6 +811,11 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     }
     const taskButton = event.target.closest('[data-calendar-task]');
     if (taskButton) openViewDialog(taskButton.dataset.calendarTask);
+  });
+  listen(calendar, 'change', event => {
+    if(event.target.type !== 'month' || !event.target.value) return;
+    const [year, index] = event.target.value.split('-').map(Number);
+    month.setFullYear(year,index-1,1); renderCalendar();
   });
   listen(viewCalendar, 'click', () => switchView('calendar'));
   listen(retry, 'click', load);
@@ -854,7 +865,18 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
       return;
     }
     closeMenu();
-    if (action === 'view') {
+    if (action === 'status') {
+      showDialog(page, {
+        title: 'Изменить статус задачи',
+        content: `<label class="bd-field">${esc(task.title)}<select class="bd-input" name="status">${options(STATUS_LABELS,task.status)}</select></label>`,
+        submitLabel: 'Сохранить', async onSubmit(data) {
+          const status = data.get('status');
+          const updated = records ? await records.update(task.id, taskInput(task,{ status }), requests.signal) : { status };
+          Object.assign(task, updated);
+          return render;
+        },
+      });
+    } else if (action === 'view') {
       openViewDialog(taskId);
     } else if (action === 'edit') {
       openFormDialog('edit', taskId);
@@ -1020,7 +1042,10 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
         : { ...existing, ...input, id: existing?.id ?? createTaskId(), createdAt: existing?.createdAt ?? now, updatedAt: now };
       if (requests.signal.aborted) return;
       if (existing) Object.assign(existing, task);
-      else state.tasks.push(task);
+      else {
+        state.tasks.unshift(task);
+        state.page = 1;
+      }
       dialogs.form.close();
       emit(existing ? 'edit' : 'add', { taskId: task.id });
       render();

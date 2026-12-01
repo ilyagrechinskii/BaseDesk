@@ -13,6 +13,16 @@ export const brand = `
   </span>`;
 
 const paths = {
+  chevronDown: '<path d="m5 9 7 7 7-7"/>',
+  funnel: '<path d="M3 4h18l-7 8v8l-4-2v-6z"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18"/>',
+  income: '<circle cx="12" cy="12" r="9"/><path d="M12 16V8m-4 4 4-4 4 4"/>',
+  expense: '<path d="M12 3v17m-7-7 7 7 7-7"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M9 15h12"/>',
+  kanban: '<rect x="3" y="3" width="13" height="15" rx="2"/><rect x="8" y="7" width="13" height="15" rx="2" fill="var(--bd-surface)"/>',
+  edit: '<path d="m4 16-1 5 5-1L20 8a2 2 0 0 0-4-4L4 16Zm10-10 4 4"/>',
+  trash: '<path d="M3 6h18M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/>',
   home: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   clients: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m1-18a4 4 0 0 1 0 8m5 10v-2a5 5 0 0 0-4-5"/>',
   orders: '<rect x="4" y="7" width="16" height="14" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
