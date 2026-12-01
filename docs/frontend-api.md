@@ -51,7 +51,7 @@ $env:BASEDESK_USE_BACKEND = "1"
 npm start
 ```
 
-Без этой переменной обычный запуск через npm start сохраняет автономный деморежим. Для выхода из серверного режима в PowerShell выполните Remove-Item Env:BASEDESK_USE_BACKEND и перезапустите приложение. Для серверного режима нужен backend с маршрутами организаций и рабочих пространств. В исходной присланной ветке ASP.NET реализован только GET /api/health.
+Без этой переменной обычный запуск через npm start сохраняет автономный деморежим. Для выхода из серверного режима в PowerShell выполните Remove-Item Env:BASEDESK_USE_BACKEND и перезапустите приложение. Для серверного режима запустите backend со строкой подключения `ConnectionStrings__BaseDesk` по [инструкции для API приложения](../src/backend/Backend/README.md#api-приложения).
 
 В браузере клиент использует fetch. Для другого адреса задайте window.baseDeskConfig = { apiBaseUrl: 'https://ваш-сервер/api' } в загружаемом до приложения модуле, разрешите этот origin в connect-src страницы и настройте CORS сервера.
 

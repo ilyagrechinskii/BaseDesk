@@ -17,6 +17,33 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var workspaceConnection = builder.Configuration.GetConnectionString("BaseDesk");
+if (!string.IsNullOrWhiteSpace(workspaceConnection))
+{
+    builder.Services.AddControllers(options =>
+        options.ModelMetadataDetailsProviders.Add(new Microsoft.AspNetCore.Mvc.ModelBinding.Metadata.SystemTextJsonValidationMetadataProvider()))
+        .AddJsonOptions(options =>
+        {
+            options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+            options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        });
+    builder.Services.AddProblemDetails();
+    builder.Services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(options => options.AllowInputFormatterExceptionMessages = false);
+    builder.Services.AddExceptionHandler<Backend.Errors.ApiExceptionHandler>();
+    builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+        policy.WithOrigins("basedesk://app").AllowAnyHeader().AllowAnyMethod()));
+    builder.Services.AddDbContext<BaseDeskDb>(options => options.UseNpgsql(workspaceConnection));
+
+    var workspaceApp = builder.Build();
+    workspaceApp.UseExceptionHandler();
+    workspaceApp.UseStatusCodePages();
+    workspaceApp.UseCors();
+    workspaceApp.MapControllers();
+    workspaceApp.MapGet("/api/health", () => Results.Ok(new { application = "BaseDesk", status = "ok" }));
+    await workspaceApp.RunAsync();
+    return;
+}
+
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(new ConfigurationBuilder()
         .SetBasePath(Directory.GetCurrentDirectory())

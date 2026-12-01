@@ -476,20 +476,17 @@
   color: #6b7896;
 }
 
-.tasks-page__badge--status-todo,
-.tasks-page__calendar-task--todo {
+.tasks-page__badge--status-todo {
   background: var(--tasks-status-todo-bg);
   color: var(--tasks-status-todo-text);
 }
 
-.tasks-page__badge--status-inProgress,
-.tasks-page__calendar-task--inProgress {
+.tasks-page__badge--status-inProgress {
   background: var(--tasks-status-inprogress-bg);
   color: var(--tasks-status-inprogress-text);
 }
 
-.tasks-page__badge--status-done,
-.tasks-page__calendar-task--done {
+.tasks-page__badge--status-done {
   background: var(--tasks-status-done-bg);
   color: var(--tasks-status-done-text);
 }
@@ -792,127 +789,22 @@
   cursor: pointer;
 }
 
-/* Календарь */
-
-.tasks-page__calendar-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.tasks-page__calendar-toolbar button {
-  height: 34px;
-}
-
-.tasks-page__calendar-toolbar .tasks-page__icon-button {
-  width: 34px;
-}
-
-.tasks-page__calendar-month {
-  margin: 0 0 0 14px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.tasks-page .tasks-page__calendar-month-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--tasks-text-muted);
-}
-
-.tasks-page__calendar-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--tasks-border);
-  border-radius: var(--tasks-radius-sm);
-  background: var(--tasks-surface);
-}
-
-.tasks-page__calendar {
-  width: 100%;
-  min-width: 560px;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.tasks-page__calendar th,
-.tasks-page__calendar td {
-  border-inline-end: 1px solid var(--tasks-border);
-  border-bottom: 1px solid var(--tasks-border);
-}
-
-.tasks-page__calendar tr > :last-child {
-  border-inline-end: 0;
-}
-
-.tasks-page__calendar tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.tasks-page__calendar th {
-  height: 32px;
-  background: var(--tasks-surface-soft);
-  color: var(--tasks-text-muted);
-  font-weight: 600;
-}
-
-.tasks-page__calendar td {
-  height: 84px;
-  padding: 6px 8px;
-  vertical-align: top;
-}
-
-.tasks-page__calendar-day-number {
-  display: inline-grid;
-  min-width: 20px;
-  height: 20px;
-  place-items: center;
-  font-weight: 600;
-}
-
-.tasks-page__calendar-day--outside .tasks-page__calendar-day-number {
-  color: var(--tasks-text-muted);
-  font-weight: 400;
-}
-
-.tasks-page__calendar-day-number[aria-current="date"] {
-  border-radius: 50%;
-  background: var(--tasks-primary);
-  color: #fff;
-}
-
-.tasks-page__calendar-tasks {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tasks-page__calendar-tasks .tasks-page__calendar-task {
-  display: block;
-  width: 100%;
-  padding: 6px 7px;
-  overflow: hidden;
-  border-radius: var(--tasks-radius-sm);
-  font-size: 11px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tasks-page__calendar-task::before {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-inline-end: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  content: '';
-}
+.bd-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.bd-calendar > span { padding: 8px; text-align: center; color: var(--bd-text-muted); }
+.bd-calendar__cell { min-height: 76px; padding: 6px; border-top: 1px solid var(--bd-border); border-right: 1px solid var(--bd-border); }
+.bd-calendar__cell .bd-button { display: block; width: 100%; min-height: 28px; overflow: hidden; text-overflow: ellipsis; padding: 3px; margin-top: 3px; font-size: var(--bd-font-small); }
+.calendar-nav { justify-content:flex-start; }
+.calendar-month { position:relative; display:inline-flex; align-items:center; gap:8px; min-height:var(--bd-control-height); padding:0 8px; font-weight:700; white-space:nowrap; }
+.calendar-month .bd-icon { width:18px; height:18px; flex:none; }
+.calendar-month input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+.calendar-month:focus-within { outline:2px solid var(--bd-primary); }
+.calendar-month input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:auto; height:auto; cursor:pointer; }
+.bd-calendar .calendar-task { text-align:left; border:0; background:var(--event-bg);color:var(--event-ink); }
+.calendar-task::before { content:'●'; margin-right:4px; }
+.calendar-task[data-status=todo] { --event-bg:var(--bd-primary-soft);--event-ink:var(--bd-primary-text); }
+.calendar-task[data-status=inProgress] { --event-bg:var(--bd-warning-soft);--event-ink:var(--bd-warning-text); }
+.calendar-task[data-status=done] { --event-bg:var(--bd-success-soft);--event-ink:var(--bd-success-text); }
+.bd-calendar__cell time[aria-current="date"] { display: inline-grid; place-items: center; min-width: 22px; min-height: 22px; border-radius: 50%; background: var(--bd-primary); color: #fff; }
 
 /* Модальные окна */
 

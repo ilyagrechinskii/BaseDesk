@@ -1,6 +1,7 @@
 // Экран «Задачи»: таблица, Канбан и календарь для локальных данных и API.
 // Импорт модуля ничего не монтирует: страницу запускает preview.js или оболочка приложения.
 
+import { escapeHtml as esc, icon } from '../../components/ui.js';
 import { createTaskStore } from './task-store.js';
 
 const PAGE_SIZE = 8;
@@ -20,7 +21,6 @@ const PRIORITY_LABELS = {
 };
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MONTH_FORMAT = new Intl.DateTimeFormat('ru-RU', { month: 'long' });
 
 function normalizeSearchText(value) {
   return value.normalize().trim().replace(/\s+/g, ' ').toLowerCase();
@@ -185,35 +185,7 @@ const TEMPLATE = `
       </div>
     </div>
 
-    <section data-role="calendar-view" aria-label="Календарь задач" hidden>
-      <div class="tasks-page__calendar-toolbar">
-        <button class="tasks-page__icon-button tasks-page__icon-button--bordered" type="button" data-role="calendar-prev" aria-label="Предыдущий месяц">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
-        </button>
-        <button class="tasks-page__icon-button tasks-page__icon-button--bordered" type="button" data-role="calendar-next" aria-label="Следующий месяц">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
-        </button>
-        <button class="tasks-page__button" type="button" data-role="calendar-today">Сегодня</button>
-        <h2 class="tasks-page__calendar-month" id="tasks-calendar-month" data-role="calendar-month" aria-live="polite"></h2>
-        <svg class="tasks-page__calendar-month-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      </div>
-      <div class="tasks-page__calendar-wrap">
-        <table class="tasks-page__calendar" aria-labelledby="tasks-calendar-month">
-          <thead>
-            <tr>
-              <th scope="col" abbr="Понедельник">Пн</th>
-              <th scope="col" abbr="Вторник">Вт</th>
-              <th scope="col" abbr="Среда">Ср</th>
-              <th scope="col" abbr="Четверг">Чт</th>
-              <th scope="col" abbr="Пятница">Пт</th>
-              <th scope="col" abbr="Суббота">Сб</th>
-              <th scope="col" abbr="Воскресенье">Вс</th>
-            </tr>
-          </thead>
-          <tbody data-role="calendar-days"></tbody>
-        </table>
-      </div>
-    </section>
+    <section class="bd-panel" data-role="calendar-view" aria-label="Календарь задач" hidden></section>
 
     <div class="tasks-page__menu" role="menu" aria-label="Действия с задачей" data-role="menu" hidden>
       <button class="tasks-page__menu-item" type="button" role="menuitem" data-action="edit">
@@ -378,12 +350,13 @@ const TEMPLATE = `
  */
 export function mountTasksPage(root, { data, records, onBack } = {}) {
   const taskStore = createTaskStore(data?.tasks);
+  const month = new Date();
+  month.setDate(1);
   const state = {
     query: '',
     filters: {},
     page: 1,
     view: 'table',
-    calendarMonth: new Date(),
     selectedIds: new Set(),
     menuTaskId: null,
     menuTrigger: null,
@@ -401,8 +374,6 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
     card: root.querySelector('[data-role="table-view"]'),
     board: root.querySelector('[data-role="board"]'),
     calendar: root.querySelector('[data-role="calendar-view"]'),
-    calendarMonth: root.querySelector('[data-role="calendar-month"]'),
-    calendarDays: root.querySelector('[data-role="calendar-days"]'),
     rows: root.querySelector('[data-role="rows"]'),
     tableWrap: root.querySelector('[data-role="table-wrap"]'),
     empty: root.querySelector('[data-role="empty"]'),
@@ -903,82 +874,51 @@ export function mountTasksPage(root, { data, records, onBack } = {}) {
   }
 
   function renderCalendar() {
-    const year = state.calendarMonth.getFullYear();
-    const month = state.calendarMonth.getMonth();
-    const name = MONTH_FORMAT.format(state.calendarMonth);
-    const title = `${name[0].toUpperCase()}${name.slice(1)} ${year}`;
-    if (elements.calendarMonth.textContent !== title) {
-      elements.calendarMonth.textContent = title;
-    }
-
-    const firstDay = new Date(year, month, 1);
-    const leadingDays = (firstDay.getDay() + 6) % 7;
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const weeks = Math.ceil((leadingDays + daysInMonth) / 7);
+    const year = month.getFullYear();
+    const index = month.getMonth();
+    const count = new Date(year, index + 1, 0).getDate();
+    const offset = (month.getDay() + 6) % 7;
+    const tasks = getFilteredTasks();
     const today = new Date().toDateString();
-    const tasksByDate = new Map();
-    for (const task of getFilteredTasks()) {
-      if (!task.dueDate) {
-        continue;
-      }
-      if (!tasksByDate.has(task.dueDate)) {
-        tasksByDate.set(task.dueDate, []);
-      }
-      tasksByDate.get(task.dueDate).push(task);
-    }
-    const rows = [];
-
-    for (let week = 0; week < weeks; week += 1) {
-      const row = document.createElement('tr');
-      for (let weekday = 0; weekday < 7; weekday += 1) {
-        const date = new Date(year, month, 1 - leadingDays + week * 7 + weekday);
-        const day = date.getDate();
-        const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const cell = row.insertCell();
-        cell.dataset.date = dateKey;
-        const isOutsideMonth = date.getMonth() !== month;
-        cell.classList.toggle('tasks-page__calendar-day--outside', isOutsideMonth);
-
-        const number = document.createElement('time');
-        number.className = 'tasks-page__calendar-day-number';
-        number.dateTime = dateKey;
-        number.textContent = String(day);
-        if (date.toDateString() === today) {
-          number.setAttribute('aria-current', 'date');
-        }
-        cell.append(number);
-        const tasks = tasksByDate.get(dateKey);
-        if (!isOutsideMonth && tasks) {
-          const list = document.createElement('ul');
-          list.className = 'tasks-page__calendar-tasks';
-          for (const task of tasks) {
-            const item = document.createElement('li');
-            item.dataset.taskId = task.id;
-            const button = createTaskTitleButton(task.title);
-            button.classList.add('tasks-page__calendar-task', `tasks-page__calendar-task--${task.status}`);
-            button.title = task.title;
-            item.append(button);
-            list.append(item);
-          }
-          cell.append(list);
-        }
-      }
-      rows.push(row);
-    }
-    elements.calendarDays.replaceChildren(...rows);
+    const cells = Array.from({ length: Math.ceil((count + offset) / 7) * 7 }, (_, position) => {
+      const day = position - offset + 1;
+      if (day < 1 || day > count) return '<div class="bd-calendar__cell bd-muted" aria-hidden="true">' + new Date(year,index,day).getDate() + '</div>';
+      const date = year + '-' + String(index + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      const entries = tasks.filter(task => task.dueDate === date).map(task =>
+        '<button type="button" class="bd-button calendar-task" data-status="' + esc(task.status) + '" title="' + esc(task.title) + '" data-calendar-task="' + esc(task.id) + '">' + esc(task.title) + '</button>');
+      const current = new Date(year, index, day).toDateString() === today ? ' aria-current="date"' : '';
+      return '<div class="bd-calendar__cell"><time datetime="' + date + '"' + current + '>' + day + '</time>' + entries.join('') + '</div>';
+    });
+    const label = month.toLocaleString('ru-RU',{month:'long'});
+    elements.calendar.innerHTML = '<div class="bd-toolbar calendar-nav"><button class="bd-button" data-month="-1" aria-label="Предыдущий месяц">‹</button>' +
+      '<button class="bd-button" data-month="1" aria-label="Следующий месяц">›</button><button class="bd-button" data-today>Сегодня</button>' +
+      '<label class="calendar-month"><span>' + label[0].toUpperCase() + label.slice(1) + ' ' + year + '</span>' + icon('chevronDown') + '<input type="month" aria-label="Выбрать месяц" value="' + year + '-' + String(index+1).padStart(2,'0') + '"></label></div>' +
+      '<div class="bd-calendar">' + ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(day => '<span>' + day + '</span>').join('') + cells.join('') + '</div>';
   }
 
-  function moveCalendarMonth(offset) {
-    const month = state.calendarMonth;
-    state.calendarMonth = new Date(month.getFullYear(), month.getMonth() + offset, 1);
-    render();
-  }
-
-  listen(root.querySelector('[data-role="calendar-prev"]'), 'click', () => moveCalendarMonth(-1));
-  listen(root.querySelector('[data-role="calendar-next"]'), 'click', () => moveCalendarMonth(1));
-  listen(root.querySelector('[data-role="calendar-today"]'), 'click', () => {
-    state.calendarMonth = new Date();
-    render();
+  listen(elements.calendar, 'click', event => {
+    if (event.target.closest('[data-today]')) {
+      const now = new Date();
+      month.setFullYear(now.getFullYear(), now.getMonth(), 1);
+      renderCalendar();
+      elements.calendar.querySelector('[data-today]').focus();
+      return;
+    }
+    const monthButton = event.target.closest('[data-month]');
+    if (monthButton) {
+      month.setMonth(month.getMonth() + Number(monthButton.dataset.month));
+      renderCalendar();
+      elements.calendar.querySelector('[data-month="' + monthButton.dataset.month + '"]').focus();
+    }
+    const taskButton = event.target.closest('[data-calendar-task]');
+    if (taskButton) openViewDialog(taskButton.dataset.calendarTask);
+  });
+  listen(elements.calendar, 'change', event => {
+    if (event.target.type !== 'month' || !event.target.value) return;
+    const [year, index] = event.target.value.split('-').map(Number);
+    month.setFullYear(year, index - 1, 1);
+    renderCalendar();
+    elements.calendar.querySelector('input[type="month"]').focus();
   });
 
   // --- Меню действий (общее для таблицы и Kanban) ---
