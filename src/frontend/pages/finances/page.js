@@ -1,4 +1,4 @@
-import { escapeHtml as esc } from '../../components/ui.js';
+import { allowDiscard, escapeHtml as esc, formSnapshot, icon } from '../../components/ui.js';
 import { FINANCE_CATEGORIES, TYPE_LABELS } from './mock-data.js';
 import {
   PAGE_SIZE,
@@ -20,8 +20,6 @@ const ICON = {
   sparkles: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.4L19 10.3l-5.1 1.9L12 17.6l-1.9-5.4L5 10.3l5.1-1.9L12 3Zm7 13 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>',
   bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
   calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 11h18"/></svg>',
-  search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
-  filter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
   dots: '<svg viewBox="0 0 24 24" aria-hidden="true" class="fin-dots"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>',
   arrowUp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>',
@@ -34,7 +32,7 @@ const ICON = {
   inbox: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l2 8v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6l2-8Z"/></svg>',
 };
 
-const DEFAULT_MONTH = '2026-10';
+const DEFAULT_MONTH = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit' }).format(new Date());
 
 const TEMPLATE = `
 <section class="fin-page">
@@ -45,26 +43,26 @@ const TEMPLATE = `
       <p class="bd-muted">Учёт доходов и расходов вашей организации.</p>
     </div>
     <div class="fin-head__actions">
-      <button class="fin-btn" type="button" data-add>${ICON.plus}<span>Добавить</span></button>
-      <button class="fin-btn fin-btn--ai" type="button" data-ai>${ICON.sparkles}<span>ИИ</span></button>
-      <button class="fin-btn fin-btn--icon" type="button" data-bell aria-label="Уведомления">${ICON.bell}</button>
+      <button class="bd-button bd-button--primary" type="button" data-add>${icon('plus')}Добавить</button>
     </div>
   </header>
 
   <div class="fin-metrics" data-metrics></div>
 
-  <div class="fin-toolbar bd-panel">
+  <div class="bd-toolbar bd-panel bd-record-toolbar fin-toolbar">
     <label class="fin-month">
       ${ICON.calendar}
       <select class="fin-month__control" data-month aria-label="Период"></select>
     </label>
-    <label class="fin-search">
-      ${ICON.search}
-      <input type="search" data-search placeholder="Поиск операций…" aria-label="Поиск операций" autocomplete="off">
-    </label>
-    <button class="fin-btn fin-filter" type="button" data-filters aria-expanded="false" aria-controls="fin-filter-panel">
-      ${ICON.filter}<span>Фильтры</span><b class="fin-filter__badge" data-filter-count hidden></b>
-    </button>
+    <div class="bd-record-toolbar__controls">
+      <label class="bd-field-icon bd-record-search">
+        ${icon('search')}
+        <input class="bd-input" type="search" data-search placeholder="Поиск операций…" aria-label="Поиск операций" autocomplete="off">
+      </label>
+      <button class="bd-button fin-filter" type="button" data-filters aria-expanded="false" aria-controls="fin-filter-panel">
+        ${icon('filter')}<span>Фильтры</span><b class="fin-filter__badge" data-filter-count hidden></b>
+      </button>
+    </div>
   </div>
 
   <div class="fin-filters bd-panel" id="fin-filter-panel" data-filter-panel hidden>
@@ -89,7 +87,6 @@ const TEMPLATE = `
       <table class="fin-table">
         <thead>
           <tr>
-            <th class="fin-check"><input type="checkbox" data-check-all aria-label="Выбрать все операции на странице"></th>
             <th scope="col">Дата</th>
             <th scope="col">Название</th>
             <th scope="col">Категория</th>
@@ -120,7 +117,7 @@ const TEMPLATE = `
   <div class="fin-toast" data-toast role="status" aria-live="polite"></div>
 </section>`;
 
-export function mountFinances(root, { records, onBack } = {}) {
+export function mountFinances(root, { records, onBack, viewState = {} } = {}) {
   root.innerHTML = TEMPLATE;
   const page = root.firstElementChild;
   const find = role => page.querySelector(`[data-${role}]`);
@@ -132,11 +129,11 @@ export function mountFinances(root, { records, onBack } = {}) {
   let operations = records ? records.list() : [];
   if (!Array.isArray(operations)) operations = [];
 
-  const months = availableMonths(operations);
-  let month = months.includes(DEFAULT_MONTH) ? DEFAULT_MONTH : (months[0] ?? '');
-  let query = '';
-  let type = '';
-  let category = '';
+  let month = viewState.month ?? DEFAULT_MONTH;
+  let { query = '', type = '', category = '' } = viewState;
+  find('search').value = query;
+  find('type').value = type;
+  find('category').value = category;
   let pageNumber = 1;
   let activeMenuButton = null;
   let activeItem = null;
@@ -198,6 +195,7 @@ export function mountFinances(root, { records, onBack } = {}) {
   }
 
   function renderRows() {
+    Object.assign(viewState, { query, type, category, month });
     const matches = visibleOperations();
     const view = paginate(matches, pageNumber, PAGE_SIZE);
     pageNumber = view.page;
@@ -214,27 +212,23 @@ export function mountFinances(root, { records, onBack } = {}) {
         ? 'Измените запрос или сбросьте фильтры, чтобы увидеть операции.'
         : 'Добавьте первую операцию, чтобы она появилась в списке.';
       const action = page.querySelector('[data-empty-action]');
-      action.innerHTML = hasAny ? `${ICON.filter}<span>Сбросить фильтры</span>` : `${ICON.plus}<span>Добавить операцию</span>`;
+      action.innerHTML = hasAny ? `${icon('filter')}<span>Сбросить фильтры</span>` : `${ICON.plus}<span>Добавить операцию</span>`;
       action.dataset.emptyMode = hasAny ? 'reset' : 'add';
       return;
     }
 
     body.innerHTML = view.items.map(item => `
       <tr data-id="${esc(item.id)}" tabindex="0">
-        <td class="fin-check"><input type="checkbox" aria-label="Выбрать операцию «${esc(item.title)}»"></td>
         <td class="fin-date">${esc(displayDate(item.date))}</td>
-        <td class="fin-name">${esc(item.title)}</td>
+        <td class="fin-name">${esc(item.title)}${item.source === 'order' ? '<small class="bd-muted">Из заказов</small>' : ''}</td>
         <td class="fin-category">${esc(item.category || '—')}</td>
         <td><span class="fin-pill fin-pill--${item.type}">${esc(TYPE_LABELS[item.type] ?? item.type)}</span></td>
         <td class="fin-sum fin-sum--${item.type}">${esc(signedMoney(item.type, item.amount))}</td>
         <td class="fin-actions-col">
-          <button class="fin-icon-btn fin-icon-btn--dots" type="button" aria-haspopup="menu" aria-expanded="false"
-            aria-label="Действия с операцией «${esc(item.title)}»" data-row-menu="${esc(item.id)}">${ICON.dots}</button>
+          ${item.source === 'order' ? '' : `<button class="fin-icon-btn fin-icon-btn--dots" type="button" aria-haspopup="menu" aria-expanded="false"
+            aria-label="Действия с операцией «${esc(item.title)}»" data-row-menu="${esc(item.id)}">${ICON.dots}</button>`}
         </td>
       </tr>`).join('');
-
-    const all = page.querySelector('[data-check-all]');
-    if (all) all.checked = false;
 
     foot.innerHTML = `
       <span class="fin-foot__info">Показано ${view.from}–${view.to} из ${view.total}</span>
@@ -321,9 +315,13 @@ export function mountFinances(root, { records, onBack } = {}) {
       </form>`;
     page.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    const form = dialog.querySelector('form');
+    const before = formSnapshot(form);
+    const canClose = () => allowDiscard(form, before);
     dialog.querySelectorAll('[data-close]').forEach(button => {
-      button.addEventListener('click', () => dialog.close());
+      button.addEventListener('click', () => { if (canClose()) dialog.close(); });
     });
+    dialog.addEventListener('cancel', event => { if (!canClose()) event.preventDefault(); });
     dialog.showModal();
     return dialog;
   }
@@ -486,10 +484,10 @@ export function mountFinances(root, { records, onBack } = {}) {
         </dl>`,
       footer: `
         <button class="fin-btn" type="button" data-close>Закрыть</button>
-        <button class="fin-btn fin-btn--primary" type="button" data-edit>Редактировать</button>`,
+        ${item.source === 'order' ? '' : '<button class="fin-btn fin-btn--primary" type="button" data-edit>Редактировать</button>'}`,
     });
 
-    dialog.querySelector('[data-edit]').addEventListener('click', () => {
+    dialog.querySelector('[data-edit]')?.addEventListener('click', () => {
       dialog.close();
       openForm(item);
     });
@@ -540,8 +538,6 @@ export function mountFinances(root, { records, onBack } = {}) {
     else openForm();
   }, { signal: controller.signal });
 
-  listen(find('ai'), 'click', () => say('ИИ-помощник появится в следующем обновлении.'));
-  listen(find('bell'), 'click', () => say('Новых уведомлений нет.'));
 
   listen(monthSelect, 'change', () => {
     month = monthSelect.value;
@@ -612,15 +608,11 @@ export function mountFinances(root, { records, onBack } = {}) {
   });
 
   listen(body, 'keydown', event => {
-    if (event.key !== 'Enter') return;
+    if (event.key !== 'Enter' || event.target.closest('button')) return;
     const row = event.target.closest('tr[data-id]');
     if (!row) return;
     const item = operations.find(entry => entry.id === row.dataset.id);
     if (item) openView(item);
-  });
-
-  listen(page.querySelector('[data-check-all]'), 'change', event => {
-    body.querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = event.target.checked; });
   });
 
   listen(menu, 'click', event => {

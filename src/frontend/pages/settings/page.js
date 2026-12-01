@@ -3,7 +3,7 @@ import { workspaceRole } from '../../components/sidebar.js';
 import { sections as catalog } from '../home/sections.js';
 import { remindersEnabled, setRemindersEnabled } from '../../task-deadlines.mjs';
 
-export function mountSettings(root, { context, session, connectSection, onSignOut, signal }) {
+export function mountSettings(root, { context, session, setSectionEnabled, onSignOut, signal }) {
   const { organization, sections, workspace } = context;
   const role = workspaceRole(context.membership, session);
   const addressName = session.email.split('@')[0];
@@ -14,7 +14,7 @@ export function mountSettings(root, { context, session, connectSection, onSignOu
   const row = (key, section) => `<li class="bd-settings__row">
     <span class="bd-settings__icon">${icon(key)}</span>
     <div><strong>${esc(section.title)}</strong><p class="bd-muted">${esc(section.desc)}</p></div>
-    ${active.has(key) ? '<span class="bd-pill bd-pill--success">Подключён</span>'
+    ${active.has(key) ? `<span class="bd-settings__section-actions"><span class="bd-pill bd-pill--success">Подключён</span><button type="button" class="bd-button" data-disconnect="${esc(key)}">Отключить</button></span>`
       : `<button type="button" class="bd-button" data-connect="${esc(key)}">Подключить</button>`}
   </li>`;
 
@@ -68,13 +68,13 @@ export function mountSettings(root, { context, session, connectSection, onSignOu
   </section>`;
 
   const error = root.querySelector('[data-settings-error]');
-  const buttons = [...root.querySelectorAll('[data-connect]')];
+  const buttons = [...root.querySelectorAll('[data-connect], [data-disconnect]')];
   for (const button of buttons) {
     button.onclick = async () => {
       buttons.forEach(item => { item.disabled = true; });
       error.hidden = true;
       try {
-        await connectSection(button.dataset.connect, signal);
+        await setSectionEnabled(button.dataset.connect ?? button.dataset.disconnect, Boolean(button.dataset.connect), signal);
       } catch (failure) {
         if (signal.aborted) return;
         error.textContent = failure.message;

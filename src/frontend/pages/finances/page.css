@@ -118,13 +118,7 @@
 .fin-metric--expense .fin-metric__value { color: #d02236; }
 
 /* --- РџР°РЅРµР»СЊ РїРѕРёСЃРєР° Рё С„РёР»СЊС‚СЂРѕРІ --- */
-.fin-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--bd-space-3);
-  flex-wrap: wrap;
-  padding: 10px 12px;
-}
+.fin-toolbar { margin-bottom: 0; }
 
 .fin-month {
   display: inline-flex;
@@ -164,25 +158,6 @@
   outline-offset: 4px;
 }
 
-.fin-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 220px;
-  max-width: 390px;
-  margin-left: auto;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--bd-border-control);
-  border-radius: 10px;
-  background: var(--bd-surface);
-  color: var(--bd-text-muted);
-}
-
-.fin-search svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.fin-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--bd-heading); font: 500 14px var(--bd-font-family); padding: 0; outline-offset: 2px; }
-.fin-search input::placeholder { color: var(--bd-text-muted); }
-.fin-search:focus-within,
 .fin-month:focus-within { border-color: var(--bd-primary); }
 
 .fin-filter { position: relative; }
@@ -496,16 +471,13 @@
 
 @media (max-width: 980px) {
   .fin-metrics { grid-template-columns: minmax(0, 1fr); }
-  .fin-search { max-width: none; }
 }
 
 @media (max-width: 740px) {
   .fin-head h1 { font-size: 24px; }
   .fin-head__actions { width: 100%; }
   .fin-field-row { grid-template-columns: minmax(0, 1fr); }
-  .fin-toolbar { align-items: stretch; }
-  .fin-month, .fin-search { width: 100%; max-width: none; margin-left: 0; }
-  .fin-filter { width: 100%; }
+  .fin-month { width: 100%; max-width: none; margin-left: 0; }
   .fin-dialog__foot { flex-direction: column-reverse; }
   .fin-dialog__foot .fin-btn { width: 100%; }
 }

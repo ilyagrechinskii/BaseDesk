@@ -14,7 +14,7 @@ import {
   periodSummary,
 } from './analytics-model.js';
 
-const DEFAULT_MONTH = '2026-10';
+const DEFAULT_MONTH = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit' }).format(new Date());
 
 const ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg>',
@@ -42,12 +42,10 @@ const TEMPLATE = `
       <p class="bd-muted">Обзор показателей вашей организации.</p>
     </div>
     <div class="an-head__actions">
-      <button class="an-btn an-btn--ai" type="button" data-ai>${ICON.sparkles}<span>ИИ</span></button>
-      <button class="an-btn an-btn--icon" type="button" data-bell aria-label="Уведомления">${ICON.bell}</button>
     </div>
   </header>
 
-  <div class="an-periods" role="group" aria-label="Период аналитики">
+  <div class="an-periods" role="group" aria-label="Период финансовых показателей">
     <button class="an-period" type="button" data-period="month" aria-pressed="true">Месяц</button>
     <button class="an-period" type="button" data-period="quarter" aria-pressed="false">Квартал</button>
     <button class="an-period" type="button" data-period="year" aria-pressed="false">Год</button>
@@ -83,20 +81,20 @@ const TEMPLATE = `
 
   <div class="an-split">
     <section class="an-panel">
-      <header class="an-panel__head"><h2>Заказы по статусам</h2></header>
+      <header class="an-panel__head"><h2>Заказы по статусам · всего</h2></header>
       <div class="an-statuses" data-order-statuses></div>
     </section>
     <section class="an-panel">
-      <header class="an-panel__head"><h2>Задачи по статусам</h2></header>
+      <header class="an-panel__head"><h2>Задачи по статусам · всего</h2></header>
       <div class="an-statuses" data-task-statuses></div>
     </section>
   </div>
 
-  <div class="an-toast" data-toast role="status" aria-live="polite"></div>
+  <button class="bd-button" data-remote-retry type="button" hidden>Повторить загрузку клиентов и задач</button>
 </section>`;
 
 export function mountAnalytics(root, options = {}) {
-  const { stores, onBack } = options;
+  const { stores, onBack, viewState = {} } = options;
   root.innerHTML = TEMPLATE;
   const page = root.firstElementChild;
   const find = role => page.querySelector(`[data-${role}]`);
@@ -119,20 +117,17 @@ export function mountAnalytics(root, options = {}) {
   let orders = read(options.orders, stores?.orders);
   let clients = Array.isArray(options.clients) ? options.clients : [];
   let tasks = Array.isArray(options.tasks) ? options.tasks : [];
-  let toastTimer;
+  const remote = {
+    clients: Array.isArray(options.clients) ? 'ready' : stores?.clients ? 'loading' : 'disabled',
+    tasks: Array.isArray(options.tasks) ? 'ready' : stores?.tasks ? 'loading' : 'disabled',
+  };
+  const labels = { loading: 'Загрузка…', disabled: 'Нет подключения', error: 'Данные недоступны' };
+  const remoteValue = (resource, count) => labels[remote[resource]] ?? compactNumber(count);
+  const retry = find('remote-retry');
 
-  const toast = find('toast');
-
-  function say(text) {
-    toast.textContent = text;
-    toast.classList.add('an-toast--show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('an-toast--show'), 2600);
-  }
-
-  const months = availableMonths(finances);
-  let anchor = months.includes(DEFAULT_MONTH) ? DEFAULT_MONTH : (months[0] ?? DEFAULT_MONTH);
-  let period = 'month';
+  const months = [...new Set([DEFAULT_MONTH, ...availableMonths(finances)])].sort().reverse();
+  let anchor = months.includes(viewState.anchor) ? viewState.anchor : DEFAULT_MONTH;
+  let period = viewState.period ?? 'month';
 
   const monthSelect = find('month');
   monthSelect.innerHTML = months.map(key => `<option value="${esc(key)}">${esc(monthLabel(key))}</option>`).join('');
@@ -157,10 +152,10 @@ export function mountAnalytics(root, options = {}) {
       { label: 'Доходы', value: money(income), icon: 'arrowUp', tone: 'income' },
       { label: 'Расходы', value: money(expense), icon: 'arrowDown', tone: 'expense' },
       { label: 'Прибыль', value: money(profit), icon: 'chart', tone: profit < 0 ? 'expense' : 'income' },
-      { label: 'Заказы', value: compactNumber(orders.length), icon: 'calendar', tone: 'info' },
-      { label: 'Клиенты', value: compactNumber(clients.length), icon: 'users', tone: 'info' },
-      { label: 'Активные задачи', value: compactNumber(activeTasks), icon: 'clock', tone: 'warning' },
-      { label: 'Выполненные задачи', value: compactNumber(doneTasks), icon: 'check', tone: 'success' },
+      { label: 'Заказы · всего', value: compactNumber(orders.length), icon: 'calendar', tone: 'info' },
+      { label: 'Клиенты · всего', value: remoteValue('clients', clients.length), icon: 'users', tone: 'info' },
+      { label: 'Активные задачи · всего', value: remoteValue('tasks', activeTasks), icon: 'clock', tone: 'warning' },
+      { label: 'Выполненные задачи · всего', value: remoteValue('tasks', doneTasks), icon: 'check', tone: 'success' },
       { label: 'Операций за период', value: compactNumber(operationCount), icon: 'list', tone: 'violet' },
     ];
 
@@ -257,10 +252,14 @@ export function mountAnalytics(root, options = {}) {
     };
 
     find('order-statuses').innerHTML = draw(orders, ORDER_STATUSES, 'Заказов пока нет.');
-    find('task-statuses').innerHTML = draw(tasks, TASK_STATUSES, 'Задач пока нет.');
+    find('task-statuses').innerHTML = remote.tasks === 'ready'
+      ? draw(tasks, TASK_STATUSES, 'Задач пока нет.')
+      : '<p class="an-empty">' + esc(labels[remote.tasks]) + '</p>';
   }
 
   function renderAll() {
+    Object.assign(viewState, { anchor, period });
+    retry.hidden = !Object.values(remote).includes('error');
     renderMetrics();
     renderChart();
     renderCategories();
@@ -268,10 +267,9 @@ export function mountAnalytics(root, options = {}) {
   }
 
   listen(find('back'), 'click', () => onBack?.());
-  listen(find('ai'), 'click', () => say('ИИ-помощник появится в следующем обновлении.'));
-  listen(find('bell'), 'click', () => say('Новых уведомлений нет.'));
 
   page.querySelectorAll('[data-period]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.period === period));
     button.addEventListener('click', () => {
       period = button.dataset.period;
       page.querySelectorAll('[data-period]').forEach(item => {
@@ -289,25 +287,27 @@ export function mountAnalytics(root, options = {}) {
   renderAll();
 
   async function loadRemote() {
-    const jobs = [];
-    if (!Array.isArray(options.clients) && stores?.clients) {
-      jobs.push(Promise.resolve(stores.clients.list(controller.signal))
-        .then(value => { clients = value; }));
-    }
-    if (!Array.isArray(options.tasks) && stores?.tasks) {
-      jobs.push(Promise.resolve(stores.tasks.list(controller.signal))
-        .then(value => { tasks = value; }));
-    }
-    if (!jobs.length) return;
-    await Promise.allSettled(jobs);
-    if (!controller.signal.aborted) renderAll();
+    const jobs = ['clients', 'tasks'].filter(key => ['loading', 'error'].includes(remote[key]));
+    for (const key of jobs) remote[key] = 'loading';
+    renderAll();
+    await Promise.all(jobs.map(async key => {
+      try {
+        const value = await stores[key].list(controller.signal);
+        if (key === 'tasks') tasks = value;
+        else clients = value;
+        remote[key] = 'ready';
+      } catch {
+        remote[key] = 'error';
+      }
+      if (!controller.signal.aborted) renderAll();
+    }));
   }
 
+  listen(retry, 'click', loadRemote);
   loadRemote();
 
   return function unmountAnalyticsPage() {
     controller.abort();
-    clearTimeout(toastTimer);
     root.replaceChildren();
   };
 }

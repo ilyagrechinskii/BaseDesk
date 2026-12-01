@@ -89,6 +89,14 @@ function fieldErrors(form) {
   return { clear, set };
 }
 
+export function formSnapshot(form) {
+  return JSON.stringify([...new FormData(form)]);
+}
+
+export function allowDiscard(form, original) {
+  return formSnapshot(form) === original || window.confirm('Закрыть окно без сохранения изменений?');
+}
+
 export function showDialog(root, {
   title, content, submitLabel, onSubmit, onClose,
   submitClass = 'bd-button--primary', danger = false, validate, successMessage,
@@ -122,9 +130,13 @@ export function showDialog(root, {
   const controller = new AbortController();
   let busy = false;
 
-  dialog.querySelectorAll('[data-close]').forEach(button => button.onclick = () => dialog.close());
+  let original;
+  const canClose = () => !busy && (original === undefined || allowDiscard(form, original));
+  dialog.querySelectorAll('[data-close]').forEach(button => {
+    button.onclick = () => { if (canClose()) dialog.close(); };
+  });
   dialog.addEventListener('cancel', event => {
-    if (busy) event.preventDefault();
+    if (!canClose()) event.preventDefault();
   });
   dialog.addEventListener('close', () => {
     controller.abort();
@@ -182,6 +194,7 @@ export function showDialog(root, {
     }
   });
   dialog.showModal();
+  queueMicrotask(() => { original = formSnapshot(form); });
   return dialog;
 }
 

@@ -1,4 +1,4 @@
-import { escapeHtml as esc, pager, showDialog } from '../../components/ui.js';
+import { escapeHtml as esc, icon, pager, showDialog } from '../../components/ui.js';
 const TEMPLATE = `
 <section class="clients-page">
   <!-- Только содержимое раздела. Общий Sidebar подключается на уровне приложения. -->
@@ -10,20 +10,19 @@ const TEMPLATE = `
         <p class="subtitle">Контакты, история взаимодействий и заметки.</p>
       </div>
       <div class="head__actions">
-        <button class="btn" type="button" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Добавить</button>
-        <button class="btn btn--ai" type="button" data-demo="ИИ — скоро"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg>ИИ</button>
-        <button class="btn btn--icon" type="button" aria-label="Уведомления" data-demo="Уведомления — скоро"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/></svg></button>
+        <button class="bd-button bd-button--primary" type="button" data-add>${icon('plus')}Добавить</button>
       </div>
     </header>
 
-    <div class="toolbar">
-      <span class="tab"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 10v9"/></svg>Таблица</span>
-      <span class="toolbar__spacer"></span>
-      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input data-role="search" type="search" placeholder="Поиск по клиентам…" aria-label="Поиск по клиентам"></label>
-      <button class="btn filter-button" type="button" aria-label="Фильтры" data-filters aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+    <div class="bd-toolbar bd-panel bd-record-toolbar">
+      <span class="bd-record-toolbar__label">${icon('table')}Таблица</span>
+      <div class="bd-record-toolbar__controls">
+        <label class="bd-field-icon bd-record-search">${icon('search')}<input class="bd-input" data-role="search" type="search" placeholder="Поиск по клиентам…" aria-label="Поиск по клиентам"></label>
+        <button class="bd-button" type="button" data-filters aria-expanded="false" aria-controls="client-filters">${icon('filter')}Фильтры</button>
+      </div>
     </div>
 
-    <label class="bd-toolbar bd-panel" data-role="filters" hidden>
+    <label class="bd-toolbar bd-panel" id="client-filters" data-role="filters" hidden>
       Контакты
       <select class="bd-input" data-role="contact-filter">
         <option value="">Все клиенты</option>
@@ -41,7 +40,6 @@ const TEMPLATE = `
       <table data-role="clients-table">
         <thead>
           <tr>
-            <th class="col-check"><input type="checkbox" data-role="check-all" aria-label="Выбрать всех"></th>
             <th scope="col">Компания / Имя</th>
             <th scope="col">Контакты</th>
             <th scope="col">Последний контакт</th>
@@ -56,7 +54,7 @@ const TEMPLATE = `
       <div class="empty" data-role="empty-state" hidden>
         <h2 class="empty__title" data-role="empty-title">Клиентов пока нет</h2>
         <p class="empty__text" data-role="empty-text">Добавьте первого клиента, чтобы он появился в списке.</p>
-        <button class="btn" type="button" data-role="empty-add" data-add><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Добавить клиента</button>
+        <button class="bd-button bd-button--primary" type="button" data-role="empty-add" data-add>${icon('plus')}Добавить клиента</button>
       </div>
 
       <footer class="foot" data-role="foot"></footer>
@@ -74,7 +72,7 @@ const TEMPLATE = `
 </section>
 `;
 
-export function mountClientsPage(root, { data, records, onBack } = {}) {
+export function mountClientsPage(root, { data, records, onBack, viewState = {} } = {}) {
   root.innerHTML = TEMPLATE;
   const page = root.querySelector(".clients-page");
   const find = role => root.querySelector(`[data-role="${role}"]`);
@@ -94,8 +92,11 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
   let loading = false;
   let loadError = '';
   let opening = false;
-  let currentPage = 1;
-  let pageSize = 10;
+  let { currentPage = 1, pageSize = 10 } = viewState;
+  find('search').value = viewState.query ?? '';
+  find('contact-filter').value = viewState.contact ?? '';
+  find('filters').hidden = !viewState.showFilters;
+  page.querySelector('[data-filters]').setAttribute('aria-expanded', String(Boolean(viewState.showFilters)));
 
   function filtered() {
     const query = find('search').value.trim().toLowerCase();
@@ -106,7 +107,6 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
   }
   var menu = find("row-menu");
   var toast = find("toast");
-  var checkAll = find("check-all");
   var activeBtn = null, activeClient = null, toastTimer;
 
   var COLORS = [["#dbeafe","#1d4ed8"],["#e4e0fb","#5b3fd0"],["#d9f5e5","#15803d"],["#fde6d3","#c2570c"],["#fbdcec","#be185d"]];
@@ -122,6 +122,7 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
   function render() {
     const matches = filtered();
     currentPage = Math.min(currentPage, Math.max(1, Math.ceil(matches.length / pageSize)));
+    Object.assign(viewState, { currentPage, pageSize, query: find('search').value, contact: find('contact-filter').value });
     const offset = (currentPage - 1) * pageSize;
     const list = matches.slice(offset, offset + pageSize);
     loadState.hidden = !loading && !loadError;
@@ -133,7 +134,6 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
     table.hidden = !has;
     foot.hidden = !has;
     empty.hidden = has || !loadState.hidden;
-    checkAll.checked = false;
     if (!has) {
       var searching = all.length > 0;
       find("empty-title").textContent = searching ? "Ничего не найдено" : "Клиентов пока нет";
@@ -144,9 +144,8 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
     body.innerHTML = list.map(function (c, i) {
       var col = COLORS[i % COLORS.length];
       return '<tr data-id="' + esc(c.id) + '">' +
-        '<td class="col-check"><input type="checkbox" aria-label="Выбрать ' + esc(c.name) + '"></td>' +
         '<td><div class="who"><span class="avatar" style="background:' + col[0] + ';color:' + col[1] + '">' + esc(c.initials ?? c.name.charAt(0)) + '</span>' +
-        '<div><div class="who__name">' + esc(c.name) + '</div><div class="who__sub">Клиент с ' + esc(c.since ?? (c.createdAt ? c.createdAt.slice(0, 4) : "—")) + '</div></div></div></td>' +
+        '<div><button type="button" class="who__name bd-record-link">' + esc(c.name) + '</button><div class="who__sub">Клиент с ' + esc(c.since ?? (c.createdAt ? c.createdAt.slice(0, 4) : "—")) + '</div></div></div></td>' +
         '<td><div class="contacts"><span class="contact">' + ICON_PHONE + esc(c.phone ?? "—") + '</span>' +
         '<span class="contact">' + ICON_MAIL + esc(c.email ?? "—") + '</span></div></td>' +
         '<td class="last-contact">' + esc(formatDate(c.lastContact)) + '</td>' +
@@ -212,9 +211,8 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
       const panel = find('filters');
       panel.hidden = !panel.hidden;
       filters.setAttribute('aria-expanded', String(!panel.hidden));
+      viewState.showFilters = !panel.hidden;
     }
-    var demo = e.target.closest("[data-demo]");
-    if (demo) say(demo.dataset.demo);
     closeMenu(false);
   });
   listen(document, "pointerdown", function (e) {
@@ -234,9 +232,6 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
   listen(window, "resize", function () { closeMenu(false); });
   listen(window, "scroll", function () { closeMenu(false); }, true);
 
-  listen(checkAll, "change", function () {
-    body.querySelectorAll('input[type=checkbox]').forEach(function (cb) { cb.checked = checkAll.checked; });
-  });
   for (const role of ['search', 'contact-filter']) {
     listen(find(role), 'input', () => { currentPage = 1; render(); });
   }
@@ -274,6 +269,8 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
         '<label class="bd-field"><span>Имя или название компании <b class="bd-required">*</b></span><input class="bd-input" name="name" maxlength="160" required placeholder="Например, ООО Ромашка" value="' + esc(client?.name) + '"></label>' +
         '<label class="bd-field">Телефон<input class="bd-input" name="phone" type="tel" maxlength="32" placeholder="+7 (___) ___-__-__" value="' + esc(client?.phone) + '"></label>' +
         '<label class="bd-field">Электронная почта<input class="bd-input" name="email" type="email" maxlength="254" placeholder="example@mail.ru" value="' + esc(client?.email) + '"></label>' +
+        '<label class="bd-field">Последний контакт<input class="bd-input" name="lastContact" type="date" value="' + esc(client?.lastContact) + '"></label>' +
+        '<label class="bd-field">Ответственный<input class="bd-input" name="owner" maxlength="160" value="' + esc(client?.owner) + '"></label>' +
         '<label class="bd-field">Заметки<textarea class="bd-input" name="notes" maxlength="2000" placeholder="Дополнительная информация о клиенте…">' + esc(client?.notes) + '</textarea></label>',
       validate(values) {
         const errors = {};
@@ -315,7 +312,7 @@ export function mountClientsPage(root, { data, records, onBack } = {}) {
           title: 'Просмотр клиента',
           content: '<dl class="bd-details">' + [
             ['Имя или название компании', client.name], ['Телефон', client.phone],
-            ['Электронная почта', client.email], ['Клиент с', client.since ?? client.createdAt?.slice(0, 4)], ['Заметки', client.notes],
+            ['Электронная почта', client.email], ['Последний контакт', formatDate(client.lastContact)], ['Ответственный', client.owner], ['Клиент с', client.since ?? client.createdAt?.slice(0, 4)], ['Заметки', client.notes],
           ].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + esc(value || '—') + '</dd></div>').join('') + '</dl>',
           submitLabel: 'Редактировать',
           onSubmit: () => () => editRecord(client),

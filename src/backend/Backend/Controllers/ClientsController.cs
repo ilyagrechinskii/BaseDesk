@@ -68,11 +68,13 @@ public sealed class ClientsController(BaseDeskDb db) : WorkspaceControllerBase(d
         client.Email = Optional(input.Email);
         client.Phone = Optional(input.Phone);
         client.Notes = Optional(input.Notes);
+        if (input.HasLastContact) client.LastContact = input.LastContact;
+        if (input.HasOwner) client.Owner = Optional(input.Owner);
         client.UpdatedAt = RecordClock.UtcNow;
     }
 
     private static object ToDto(Client item) =>
-        new { item.Id, item.WorkspaceId, item.Name, item.Email, item.Phone, item.Notes, item.CreatedAt, item.UpdatedAt };
+        new { item.Id, item.WorkspaceId, item.Name, item.Email, item.Phone, item.Notes, item.LastContact, item.Owner, item.CreatedAt, item.UpdatedAt };
 
     public sealed class ClientInput
     {
@@ -87,5 +89,27 @@ public sealed class ClientsController(BaseDeskDb db) : WorkspaceControllerBase(d
 
         [StringLength(2000, ErrorMessage = "Максимум 2000 символов.")]
         public string? Notes { get; init; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool HasLastContact { get; private set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool HasOwner { get; private set; }
+
+        private DateOnly? lastContact;
+        private string? owner;
+
+        public DateOnly? LastContact
+        {
+            get => lastContact;
+            init { lastContact = value; HasLastContact = true; }
+        }
+
+        [StringLength(160)]
+        public string? Owner
+        {
+            get => owner;
+            init { owner = value; HasOwner = true; }
+        }
     }
 }

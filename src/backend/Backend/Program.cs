@@ -14,13 +14,20 @@ using Backend.Contracts.Tasks;
 using Backend.Domain.Tasks;
 using Microsoft.Extensions.Hosting;
 using Serilog;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 var migrateWorkspace = args.Contains("--migrate");
-var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--migrate").ToArray());
+var provisionAccount = args.Contains("--provision-account");
+var legacyApi = args.Contains("--legacy-api");
+var builder = WebApplication.CreateBuilder(args.Where(arg =>
+    arg is not ("--migrate" or "--provision-account" or "--legacy-api")).ToArray());
 
 var workspaceConnection = builder.Configuration.GetConnectionString("BaseDesk");
-if (!string.IsNullOrWhiteSpace(workspaceConnection))
+if (!legacyApi)
 {
+    if (string.IsNullOrWhiteSpace(workspaceConnection))
+        throw new InvalidOperationException("Set ConnectionStrings__BaseDesk to start the workspace API.");
     builder.Services.AddControllers(options =>
         options.ModelMetadataDetailsProviders.Add(new Microsoft.AspNetCore.Mvc.ModelBinding.Metadata.SystemTextJsonValidationMetadataProvider()))
         .AddJsonOptions(options =>
@@ -35,25 +42,39 @@ if (!string.IsNullOrWhiteSpace(workspaceConnection))
         policy.WithOrigins("basedesk://app").AllowAnyHeader().AllowAnyMethod()));
     builder.Services.AddDbContext<BaseDeskDb>(options => options.UseNpgsql(workspaceConnection));
 
+    builder.Services.AddScoped<WorkspaceSignIn>();
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    });
+
     var workspaceApp = builder.Build();
-    if (migrateWorkspace)
+    if (migrateWorkspace || provisionAccount)
     {
         await using var scope = workspaceApp.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<BaseDeskDb>().Database.MigrateAsync();
+        var workspaceDb = scope.ServiceProvider.GetRequiredService<BaseDeskDb>();
+        if (migrateWorkspace) await workspaceDb.Database.MigrateAsync();
+        if (provisionAccount) await WorkspaceSignIn.Provision(workspaceDb,
+            builder.Configuration["BaseDeskAuth:Email"], builder.Configuration["BaseDeskAuth:Password"]);
         return;
     }
 
     workspaceApp.UseExceptionHandler();
     workspaceApp.UseStatusCodePages();
+    workspaceApp.UseRouting();
     workspaceApp.UseCors();
+    workspaceApp.UseRateLimiter();
     workspaceApp.MapControllers();
     workspaceApp.MapGet("/api/health", () => Results.Ok(new { application = "BaseDesk", status = "ok" }));
     await workspaceApp.RunAsync();
     return;
 }
 
-if (migrateWorkspace)
-    throw new InvalidOperationException("Set ConnectionStrings__BaseDesk before running migrations.");
+if (migrateWorkspace || provisionAccount)
+    throw new InvalidOperationException("Workspace commands require the workspace API mode.");
 
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(new ConfigurationBuilder()

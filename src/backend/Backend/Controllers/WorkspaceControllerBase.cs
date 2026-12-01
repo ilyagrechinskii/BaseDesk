@@ -1,5 +1,7 @@
 using Backend.Data;
 using Backend.Domain.Models;
+using Backend.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,19 +13,20 @@ public abstract class WorkspaceControllerBase(BaseDeskDb db) : Controller
     protected Guid UserId { get; private set; }
     protected BaseDeskDb Db { get; } = db;
 
-    public override void OnActionExecuting(ActionExecutingContext context)
+    public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if (!Guid.TryParse(Request.Headers["X-BaseDesk-User"].ToString(), out var userId) || userId == Guid.Empty)
+        var key = WorkspaceSignIn.SessionKey(Request);
+        var now = DateTimeOffset.UtcNow;
+        var accountId = key is null ? null : await Db.AccountSessions
+            .Where(item => item.TokenHash == key && item.ExpiresAt > now)
+            .Select(item => (Guid?)item.AccountId).SingleOrDefaultAsync(Request.HttpContext.RequestAborted);
+        if (!accountId.HasValue)
         {
-            context.Result = BadRequest(new ProblemDetails
-            {
-                Status = 400,
-                Title = "Отсутствует идентификатор демонстрационного аккаунта."
-            });
+            context.Result = Problem(statusCode: 401, title: "Войдите в аккаунт BaseDesk.");
             return;
         }
-
-        UserId = userId;
+        UserId = accountId.Value;
+        await next();
     }
 
     protected IQueryable<Organization> Organizations =>

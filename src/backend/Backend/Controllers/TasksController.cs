@@ -92,7 +92,7 @@ public sealed class TasksController(BaseDeskDb db) : WorkspaceControllerBase(db)
         task.Description = Optional(input.Description);
         task.ClientId = input.ClientId;
         task.Status = input.Status;
-        if (input.DueAt.HasValue || task.DueDate != input.DueDate)
+        if (input.HasDueAt || task.DueDate != input.DueDate)
             task.DueAt = input.DueAt?.ToUniversalTime();
         task.DueDate = input.DueDate;
         task.Priority = input.Priority;
@@ -116,7 +116,15 @@ public sealed class TasksController(BaseDeskDb db) : WorkspaceControllerBase(db)
 
         public Guid? ClientId { get; init; }
         public DateOnly? DueDate { get; init; }
-        public DateTimeOffset? DueAt { get; init; }
+        private DateTimeOffset? dueAt;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool HasDueAt { get; private set; }
+
+        public DateTimeOffset? DueAt
+        {
+            get => dueAt;
+            init { dueAt = value; HasDueAt = true; }
+        }
 
         [RegularExpression(StatusPattern), Required]
         public string Status { get; init; } = "todo";

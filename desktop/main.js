@@ -4,7 +4,9 @@ const { pathToFileURL } = require('node:url');
 const { registerAppHandlers } = require('./ipc/appHandlers');
 const { build } = require('./package.json');
 
-if (process.platform === 'win32') app.setAppUserModelId(build?.appId ?? 'io.basedesk.desktop');
+if (process.platform === 'win32') {
+  app.setAppUserModelId(app.isPackaged ? (build?.appId ?? 'io.basedesk.desktop') : process.execPath);
+}
 
 const frontend = app.isPackaged
   ? path.join(process.resourcesPath, 'frontend')

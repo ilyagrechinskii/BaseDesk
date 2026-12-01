@@ -1,12 +1,13 @@
 # Общий клиент BaseDesk
-Импортируйте createApi из src/frontend/api.js. Передавайте userId из активной сессии, workspaceId из context.workspace.id и organizationId из context.organization.id. Клиент выставляет X-BaseDesk-User и подставляет идентификаторы в путь. Новый экземпляр нужен при смене пользователя.
+Импортируйте createApi из src/frontend/api.js. Передавайте token из результата входа, workspaceId из context.workspace.id и organizationId из context.organization.id. Клиент выставляет Authorization: Bearer и подставляет идентификаторы в путь. Новый экземпляр нужен при смене пользователя.
 
 ## Илье — организации
 Пример из модуля рядом с api.js:
 
 ```js
 import { createApi } from './api.js';
-const api = createApi(session.userId);
+const session = await createApi().signIn(email, password);
+const api = createApi(session.token);
 const context = await api.current();
 const organization = api.organization(context.organization.id);
 const saved = await organization.get();

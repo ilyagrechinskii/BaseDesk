@@ -1,6 +1,6 @@
 // Экран «Задачи»: таблица, канбан и календарь для данных рабочего пространства.
 
-import { escapeHtml as esc, icon } from '../../components/ui.js';
+import { allowDiscard, escapeHtml as esc, formSnapshot, icon } from '../../components/ui.js';
 import { createTaskStore } from './task-store.js';
 import { deadlineDate, formatDeadline, localDate, localTime } from '../../task-deadlines.mjs';
 
@@ -43,49 +43,28 @@ const TEMPLATE = `
         </div>
       </div>
       <div class="tasks-page__header-actions">
-        <button class="tasks-page__button" type="button" data-role="add">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          Добавить
-        </button>
-        <button class="tasks-page__button tasks-page__button--ai" type="button" disabled title="Появится на следующих этапах">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l1.8 4.7L16.5 9.5l-4.7 1.8L10 16l-1.8-4.7L3.5 9.5l4.7-1.8zM18 14l.9 2.1 2.1.9-2.1.9L18 20l-.9-2.1-2.1-.9 2.1-.9z"/></svg>
-          ИИ
-        </button>
-        <button class="tasks-page__icon-button tasks-page__icon-button--bordered" type="button" data-role="notifications" aria-label="Уведомления" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
-        </button>
+        <button class="bd-button bd-button--primary" type="button" data-role="add">${icon('plus')}Добавить</button>
       </div>
     </header>
 
     <p data-role="page-message" role="status" hidden></p>
     <button class="bd-button" data-role="retry" type="button" hidden>Повторить</button>
-    <div class="tasks-page__toolbar">
-      <div class="tasks-page__views" role="group" aria-label="Представление задач">
-        <button class="tasks-page__view tasks-page__view--active" type="button" data-role="view-table" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 10v9"/></svg>
-          Таблица
-        </button>
-        <button class="tasks-page__view" type="button" data-role="view-kanban" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h11v11H8zM5 8v11h11"/></svg>
-          Канбан
-        </button>
-        <button class="tasks-page__view" type="button" data-role="view-calendar" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>
-          Календарь
-        </button>
+    <div class="tasks-page__controls" data-role="toolbar">
+      <div class="bd-toolbar bd-panel bd-record-toolbar">
+        <div class="bd-record-toolbar__views" role="group" aria-label="Представление задач">
+          <button class="bd-button" type="button" data-role="view-table" aria-pressed="true">${icon('table')}Таблица</button>
+          <button class="bd-button" type="button" data-role="view-kanban" aria-pressed="false">${icon('kanban')}Канбан</button>
+          <button class="bd-button" type="button" data-role="view-calendar" aria-pressed="false">${icon('calendar')}Календарь</button>
+        </div>
+        <div class="bd-record-toolbar__controls">
+          <label class="bd-field-icon bd-record-search">
+            ${icon('search')}
+            <input class="bd-input" type="search" placeholder="Поиск задач…" aria-label="Поиск задач" autocomplete="off" data-role="search">
+          </label>
+          <button class="bd-button" type="button" data-role="filter-toggle" aria-expanded="false" aria-controls="tasks-filter-panel">${icon('filter')}Фильтры</button>
+        </div>
       </div>
-      <div class="tasks-page__filters">
-        <label class="tasks-page__search">
-          <span class="tasks-page__visually-hidden">Поиск задач</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4"/></svg>
-          <input class="tasks-page__search-input" type="search" placeholder="Поиск задач..." autocomplete="off" data-role="search">
-        </label>
-        <button class="tasks-page__button" type="button" data-role="filter-toggle" aria-expanded="false" aria-controls="tasks-filter-panel">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg>
-          Фильтры
-        </button>
-      </div>
-      <form class="tasks-page__filter-panel" id="tasks-filter-panel" data-role="filter-panel" aria-label="Фильтры задач" hidden>
+      <form class="bd-panel tasks-page__filter-panel" id="tasks-filter-panel" data-role="filter-panel" aria-label="Фильтры задач" hidden>
         <label>Статус
           <select class="tasks-page__select" name="status">
             <option value="">Все</option>
@@ -114,9 +93,6 @@ const TEMPLATE = `
           <caption class="tasks-page__visually-hidden">Список задач</caption>
           <thead>
             <tr>
-              <th class="tasks-page__cell tasks-page__cell--check" scope="col">
-                <input class="tasks-page__checkbox" type="checkbox" data-role="select-all" aria-label="Выбрать все задачи на странице">
-              </th>
               <th class="tasks-page__cell tasks-page__cell--task-heading" scope="col">Задача</th>
               <th class="tasks-page__cell" scope="col">Исполнитель</th>
               <th class="tasks-page__cell" scope="col">Приоритет</th>
@@ -217,27 +193,28 @@ const TEMPLATE = `
         <div class="tasks-page__form-body">
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Название задачи <span class="tasks-page__required" aria-hidden="true">*</span></span>
-            <input class="tasks-page__input" type="text" maxlength="200" placeholder="Например, Подготовить презентацию" required aria-describedby="tasks-title-error" data-role="field-title">
+            <input class="tasks-page__input" type="text" maxlength="200" placeholder="Например, Подготовить презентацию" required aria-describedby="tasks-title-error" name="title" data-role="field-title">
             <span class="tasks-page__field-error" id="tasks-title-error" data-role="title-error" hidden>Укажите название задачи.</span>
           </label>
 
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Описание</span>
-            <textarea class="tasks-page__textarea" rows="3" maxlength="4000" placeholder="Подробное описание задачи..." aria-describedby="tasks-description-error" data-role="field-description"></textarea>
+            <textarea class="tasks-page__textarea" rows="3" maxlength="4000" placeholder="Подробное описание задачи..." aria-describedby="tasks-description-error" name="description" data-role="field-description"></textarea>
             <span class="tasks-page__field-error" id="tasks-description-error" hidden></span>
           </label>
 
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Исполнитель</span>
-            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Выберите сотрудника" list="tasks-assignee-options" autocomplete="off" aria-describedby="tasks-assignee-error" data-role="field-assignee">
+            <input class="tasks-page__input" type="text" maxlength="120" placeholder="Имя исполнителя" list="tasks-assignee-options" autocomplete="off" aria-describedby="tasks-assignee-error" name="assignee" data-role="field-assignee">
             <span class="tasks-page__field-error" id="tasks-assignee-error" hidden></span>
             <datalist id="tasks-assignee-options" data-role="assignee-options"></datalist>
           </label>
+          <label class="tasks-page__field"><span class="tasks-page__field-label">Клиент</span><select class="tasks-page__select" name="client" data-role="field-client"><option value="">Без клиента</option></select></label>
 
           <div class="tasks-page__field-row">
             <label class="tasks-page__field tasks-page__field--priority">
               <span class="tasks-page__field-label">Приоритет</span>
-              <select class="tasks-page__select" data-role="field-priority">
+              <select class="tasks-page__select" name="priority" data-role="field-priority">
                 <option value="">Не указан</option>
                 <option value="low">Низкий</option>
                 <option value="medium">Средний</option>
@@ -246,7 +223,7 @@ const TEMPLATE = `
             </label>
             <label class="tasks-page__field tasks-page__field--status">
               <span class="tasks-page__field-label">Статус</span>
-              <select class="tasks-page__select" required aria-describedby="tasks-status-error" data-role="field-status">
+              <select class="tasks-page__select" required aria-describedby="tasks-status-error" name="status" data-role="field-status">
                 <option value="todo">К выполнению</option>
                 <option value="inProgress">В работе</option>
                 <option value="done">Выполнено</option>
@@ -256,7 +233,7 @@ const TEMPLATE = `
             <label class="tasks-page__field tasks-page__field--due-date">
               <span class="tasks-page__field-label">Срок выполнения</span>
               <span class="tasks-page__date-control">
-                <input class="tasks-page__input" type="date" aria-describedby="tasks-date-error" data-role="field-due-date" data-empty>
+                <input class="tasks-page__input" type="date" aria-describedby="tasks-date-error" name="due-date" data-role="field-due-date" data-empty>
                 <span class="tasks-page__date-placeholder" aria-hidden="true">Выберите дату</span>
                 <svg class="tasks-page__date-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>
               </span>
@@ -265,7 +242,7 @@ const TEMPLATE = `
           </div>
           <label class="tasks-page__field">
             <span class="tasks-page__field-label">Время выполнения</span>
-            <input class="tasks-page__input" type="time" aria-describedby="tasks-time-error" data-role="field-due-time">
+            <input class="tasks-page__input" type="time" aria-describedby="tasks-time-error" name="due-time" data-role="field-due-time">
             <span class="tasks-page__field-error" id="tasks-time-error" hidden></span>
           </label>
         </div>
@@ -296,6 +273,10 @@ const TEMPLATE = `
         <div class="tasks-page__view-row tasks-page__view-row--full">
           <dt>Исполнитель</dt>
           <dd data-role="view-assignee"></dd>
+        </div>
+        <div class="tasks-page__view-row tasks-page__view-row--full">
+          <dt>Клиент</dt>
+          <dd data-role="view-client"></dd>
         </div>
         <div class="tasks-page__view-row">
           <dt>Приоритет</dt>
@@ -354,16 +335,15 @@ const TEMPLATE = `
  * @param {object} options — адаптер API рабочего пространства и обработчики навигации.
  * @returns {() => void} функция очистки: снимает обработчики и очищает root.
  */
-export function mountTasksPage(root, { records, onBack, onNotifications } = {}) {
+export function mountTasksPage(root, { records, onBack, clients, openTaskId, viewState = {} } = {}) {
   const taskStore = createTaskStore();
-  const month = new Date();
+  const month = viewState.month ? new Date(viewState.month + 'T12:00:00') : new Date();
   month.setDate(1);
   const state = {
-    query: '',
-    filters: {},
-    page: 1,
+    query: normalizeSearchText(viewState.query ?? ''),
+    filters: viewState.filters ?? {},
+    page: viewState.page ?? 1,
     view: 'table',
-    selectedIds: new Set(),
     menuTaskId: null,
     menuTrigger: null,
     draggedCard: null,
@@ -392,7 +372,6 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     search: root.querySelector('[data-role="search"]'),
     filterToggle: root.querySelector('[data-role="filter-toggle"]'),
     filterPanel: root.querySelector('[data-role="filter-panel"]'),
-    selectAll: root.querySelector('[data-role="select-all"]'),
     menu: root.querySelector('[data-role="menu"]'),
     add: root.querySelector('[data-role="add"]'),
     back: root.querySelector('[data-role="back"]'),
@@ -411,6 +390,14 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     },
   };
 
+  elements.search.value = viewState.query ?? '';
+  elements.filterPanel.hidden = !viewState.showFilters;
+  elements.filterToggle.setAttribute('aria-expanded', String(Boolean(viewState.showFilters)));
+  for (const [name, value] of Object.entries(state.filters)) {
+    const field = elements.filterPanel.elements.namedItem(name);
+    if (field) field.value = value;
+  }
+
   const dialogs = {
     form: root.querySelector('[data-role="form-dialog"]'),
     view: root.querySelector('[data-role="view-dialog"]'),
@@ -422,6 +409,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     title: root.querySelector('[data-role="form-title"]'),
     titleInput: root.querySelector('[data-role="field-title"]'),
     assignee: root.querySelector('[data-role="field-assignee"]'),
+    client: root.querySelector('[data-role="field-client"]'),
     assigneeOptions: root.querySelector('[data-role="assignee-options"]'),
     submit: root.querySelector('[data-role="form-submit"]'),
     priority: root.querySelector('[data-role="field-priority"]'),
@@ -434,6 +422,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
   const viewFields = {
     title: root.querySelector('[data-role="view-title"]'),
     assignee: root.querySelector('[data-role="view-assignee"]'),
+    client: root.querySelector('[data-role="view-client"]'),
     priority: root.querySelector('[data-role="view-priority"]'),
     dueDate: root.querySelector('[data-role="view-due-date"]'),
     status: root.querySelector('[data-role="view-status"]'),
@@ -445,12 +434,14 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
   const viewRetry = root.querySelector('[data-role="view-retry"]');
   const viewEdit = root.querySelector('[data-role="view-edit"]');
   let viewRequest;
+  let formRequest;
+  let originalForm;
   const confirmText = root.querySelector('[data-role="confirm-text"]');
   const pageMessage = root.querySelector('[data-role="page-message"]');
   const retry = root.querySelector('[data-role="retry"]');
   const deleteError = root.querySelector('[data-role="delete-error"]');
   const requests = new AbortController();
-  const toolbar = root.querySelector('.tasks-page__toolbar');
+  const toolbar = root.querySelector('[data-role="toolbar"]');
   let loaded = false;
   let mutating = false;
 
@@ -479,6 +470,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
       toolbar.hidden = false;
       setMessage(pageMessage);
       render();
+      if (openTaskId) openViewDialog(openTaskId);
     } catch (error) {
       if (requests.signal.aborted) return;
       setMessage(pageMessage, error.message);
@@ -519,7 +511,9 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
   formFields.submit.closest('.tasks-page__dialog-footer').before(formError);
 
   for (const dialog of [dialogs.form, dialogs.confirm]) {
-    dialog.addEventListener('cancel', event => { if (mutating) event.preventDefault(); });
+    dialog.addEventListener('cancel', event => {
+      if (mutating || (dialog === dialogs.form && !allowDiscard(formFields.form, originalForm))) event.preventDefault();
+    });
   }
 
   const cleanups = [];
@@ -562,6 +556,8 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     } else {
       renderCalendar();
     }
+    Object.assign(viewState, { query: elements.search.value, filters: state.filters,
+      page: state.page, view: state.view });
   }
 
   function switchView(view) {
@@ -573,7 +569,6 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     for (const [name, button, panel] of views) {
       const active = name === view;
       panel.hidden = !active;
-      button.classList.toggle('tasks-page__view--active', active);
       button.setAttribute('aria-pressed', String(active));
     }
     render();
@@ -601,7 +596,6 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
 
     elements.summary.textContent = `Показано ${start + 1}–${start + visible.length} из ${filtered.length}`;
     renderPagination(pageCount);
-    renderSelectAll(visible);
   }
 
   function renderEmptyState() {
@@ -611,12 +605,6 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
       ? 'Попробуйте изменить запрос поиска или фильтры.'
       : 'Создайте первую задачу, чтобы начать работу.';
     elements.emptyAdd.hidden = isNarrowed;
-  }
-
-  function renderSelectAll(visible) {
-    const selectedCount = visible.filter((task) => state.selectedIds.has(task.id)).length;
-    elements.selectAll.checked = selectedCount > 0 && selectedCount === visible.length;
-    elements.selectAll.indeterminate = selectedCount > 0 && selectedCount < visible.length;
   }
 
   function renderPagination(pageCount) {
@@ -656,23 +644,15 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     const row = document.createElement('tr');
     row.className = 'tasks-page__row';
     row.dataset.taskId = task.id;
-    row.classList.toggle('tasks-page__row--selected', state.selectedIds.has(task.id));
-
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.className = 'tasks-page__checkbox';
-    checkbox.checked = state.selectedIds.has(task.id);
-    checkbox.dataset.role = 'select-row';
-    checkbox.setAttribute('aria-label', `Выбрать задачу «${task.title}»`);
 
     const actions = createMenuTrigger(task);
 
     row.append(
-      createCell(checkbox, 'tasks-page__cell--check'),
       createCell(createTaskTitleButton(task.title), 'tasks-page__cell--title'),
       createCell(task.assignee || '—', 'tasks-page__cell--muted'),
       createCell(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`), 'tasks-page__cell--muted'),
-      createCell(formatDeadline(task), 'tasks-page__cell--muted'),
+      createCell(task.status !== 'done' && task.dueAt && Date.parse(task.dueAt) < Date.now()
+        ? formatDeadline(task) + ' · Просрочено' : formatDeadline(task), 'tasks-page__cell--muted'),
       createCell(createBadge(STATUS_LABELS[task.status], `status-${task.status}`), 'tasks-page__cell--muted'),
       createCell(actions, 'tasks-page__cell--actions'),
     );
@@ -888,6 +868,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
   }
 
   function renderCalendar() {
+    viewState.month = localDate(month);
     const year = month.getFullYear();
     const index = month.getMonth();
     const count = new Date(year, index + 1, 0).getDate();
@@ -1074,37 +1055,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     listen(body, 'scroll', () => closeMenu({ restoreFocus: false }));
   }
 
-  // --- Таблица: выбор строк, поиск, пагинация ---
-
-  function getVisibleTasks() {
-    const start = (state.page - 1) * PAGE_SIZE;
-    return getFilteredTasks().slice(start, start + PAGE_SIZE);
-  }
-
-  listen(elements.rows, 'change', (event) => {
-    if (event.target.dataset.role !== 'select-row') {
-      return;
-    }
-    const { taskId } = event.target.closest('tr').dataset;
-    if (event.target.checked) {
-      state.selectedIds.add(taskId);
-    } else {
-      state.selectedIds.delete(taskId);
-    }
-    event.target.closest('tr').classList.toggle('tasks-page__row--selected', event.target.checked);
-    renderSelectAll(getVisibleTasks());
-  });
-
-  listen(elements.selectAll, 'change', () => {
-    for (const task of getVisibleTasks()) {
-      if (elements.selectAll.checked) {
-        state.selectedIds.add(task.id);
-      } else {
-        state.selectedIds.delete(task.id);
-      }
-    }
-    render();
-  });
+  // --- Таблица: поиск и пагинация ---
 
   listen(elements.pagination, 'click', (event) => {
     const button = event.target.closest('[data-page]');
@@ -1123,7 +1074,8 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
 
   listen(elements.filterToggle, 'click', () => {
     elements.filterPanel.hidden = !elements.filterPanel.hidden;
-    elements.filterToggle.setAttribute('aria-expanded', String(!elements.filterPanel.hidden));
+    viewState.showFilters = !elements.filterPanel.hidden;
+    elements.filterToggle.setAttribute('aria-expanded', String(viewState.showFilters));
   });
 
   listen(elements.filterPanel, 'submit', (event) => event.preventDefault());
@@ -1142,11 +1094,6 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
 
   listen(elements.add, 'click', () => openFormDialog('add'));
   listen(elements.emptyAdd, 'click', () => openFormDialog('add'));
-  const notifications = root.querySelector('[data-role="notifications"]');
-  if (onNotifications) {
-    notifications.disabled = false;
-    listen(notifications, 'click', () => onNotifications(notifications));
-  }
   listen(elements.back, 'click', () => {
     emit('back');
     onBack?.();
@@ -1178,6 +1125,27 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     setMessage(formError);
     formFields.titleInput.value = task?.title ?? '';
     formFields.assignee.value = task?.assignee ?? '';
+    const linkedClient = task?.clientId ?? '';
+    formFields.client.replaceChildren(new Option('Без клиента', ''));
+    if (linkedClient) formFields.client.add(new Option('Текущий клиент', linkedClient));
+    formFields.client.value = linkedClient;
+    if (clients) {
+      formRequest?.abort();
+      formRequest = new AbortController();
+      const signal = AbortSignal.any([requests.signal, formRequest.signal]);
+      Promise.resolve().then(() => clients.list(signal)).then(items => {
+        if (signal.aborted || !dialogs.form.open) return;
+        const selected = formFields.client.value;
+        formFields.client.replaceChildren(new Option('Без клиента', ''),
+          ...items.map(item => new Option(item.name, item.id)));
+        if (linkedClient && !items.some(item => item.id === linkedClient)) {
+          formFields.client.add(new Option('Текущий клиент', linkedClient));
+        }
+        formFields.client.value = selected;
+      }).catch(() => {
+        if (!signal.aborted && dialogs.form.open) setMessage(formError, 'Клиенты недоступны. Существующую связь можно снять.');
+      });
+    }
     formFields.priority.value = task?.priority ?? 'medium';
     formFields.status.value = task?.status ?? 'todo';
     formFields.dueDate.value = task ? deadlineDate(task) ?? '' : '';
@@ -1191,6 +1159,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     const assignees = new Set(taskStore.list().map((item) => item.assignee).filter(Boolean));
     formFields.assigneeOptions.replaceChildren(...Array.from(assignees, (name) => new Option(name, name)));
 
+    originalForm = formSnapshot(formFields.form);
     dialogs.form.showModal();
     formFields.titleInput.focus();
   }
@@ -1288,6 +1257,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     const payload = {
       title: formFields.titleInput.value.trim(),
       assignee: formFields.assignee.value.trim() || null,
+      clientId: formFields.client.value || null,
       priority: formFields.priority.value || 'medium',
       status: formFields.status.value,
       dueDate: date || null,
@@ -1321,9 +1291,13 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     restoreFocusIfLost();
   });
 
-  listen(root.querySelector('[data-role="form-close"]'), 'click', () => dialogs.form.close());
-  listen(root.querySelector('[data-role="form-cancel"]'), 'click', () => dialogs.form.close());
+  const dismissForm = () => {
+    if (!mutating && allowDiscard(formFields.form, originalForm)) dialogs.form.close();
+  };
+  listen(root.querySelector('[data-role="form-close"]'), 'click', dismissForm);
+  listen(root.querySelector('[data-role="form-cancel"]'), 'click', dismissForm);
   listen(dialogs.form, 'close', () => {
+    formRequest?.abort();
     if (!dialogs.form.open) {
       state.formMode = null;
       state.formTaskId = null;
@@ -1341,7 +1315,6 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
     } catch (error) {
       if (!signal.aborted && error.status === 404) {
         taskStore.remove(taskId);
-        state.selectedIds.delete(taskId);
         render();
       }
       throw error;
@@ -1364,6 +1337,15 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
       if (signal.aborted || !dialogs.view.open) return;
       viewFields.title.textContent = task.title;
       viewFields.assignee.textContent = task.assignee || '—';
+      viewFields.client.textContent = task.clientId ? 'Клиент недоступен' : 'Без клиента';
+      if (task.clientId && clients) {
+        viewFields.client.textContent = 'Загрузка…';
+        clients.get(task.clientId, signal).then(client => {
+          if (!signal.aborted) viewFields.client.textContent = client.name;
+        }).catch(() => {
+          if (!signal.aborted) viewFields.client.textContent = 'Клиент недоступен';
+        });
+      }
       viewFields.priority.replaceChildren(createBadge(PRIORITY_LABELS[task.priority], `priority-${task.priority}`));
       viewFields.dueDate.textContent = formatDeadline(task);
       viewFields.status.replaceChildren(createBadge(STATUS_LABELS[task.status], `status-${task.status}`));
@@ -1421,7 +1403,6 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
       if (requests.signal.aborted) return;
       taskStore.remove(taskId);
       dialogs.confirm.close();
-      state.selectedIds.delete(taskId);
       emit('delete', { taskId });
       render();
       restoreFocusIfLost();
@@ -1442,6 +1423,7 @@ export function mountTasksPage(root, { records, onBack, onNotifications } = {}) 
   }
 
   listen(retry, 'click', load);
+  if (viewState.view && viewState.view !== 'table') switchView(viewState.view);
   load();
 
   return function unmountTasksPage() {

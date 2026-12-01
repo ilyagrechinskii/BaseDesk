@@ -7,6 +7,7 @@
 }
 .clients-page button { cursor: pointer; }
 .clients-page .clients { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.clients-page .bd-toolbar { margin-bottom: 0; }
 .clients-page .head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .clients-page .back { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-top: -2px; padding: 0; border: 0; border-radius: var(--bd-radius-sm); background: transparent; color: var(--bd-primary); }
 .clients-page .back:hover { background: var(--bd-primary-soft); }
@@ -15,9 +16,6 @@
 .clients-page .head__actions { display: flex; align-items: center; gap: 12px; }
 .clients-page .btn--ai { color: var(--bd-ai); border-color: #e9dfff; }
 .clients-page .btn--icon { width: var(--bd-control-height); padding: 0; }
-.clients-page .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 9px; border: 1px solid var(--bd-border); border-radius: var(--bd-radius); background: var(--bd-surface-soft); }
-.clients-page .toolbar__spacer { flex: 1; }
-.clients-page .filter-button { width: var(--bd-control-height); height: var(--bd-control-height); padding: 0; }
 .clients-page .icon-btn { display: inline-flex; justify-content: center; align-items: center; width: 36px; height: 36px; background: var(--bd-surface); border: 1px solid var(--bd-border); border-radius: var(--bd-radius-sm); color: var(--bd-text-muted); }
 .clients-page .card { display: flex; flex-direction: column; min-height: var(--bd-table-card-min-height); min-width: 0; background: var(--bd-surface); border: 1px solid var(--bd-border); border-radius: var(--bd-radius); box-shadow: none; }
 .clients-page .table-wrap { flex: 1; overflow-x: auto; border-radius: var(--bd-radius) var(--bd-radius) 0 0; }
@@ -55,10 +53,6 @@
 @media (max-width: 640px) {
   .clients-page { padding: 24px 16px; }
   .clients-page .head__actions { margin-left: 44px; }
-  .clients-page .search { flex: 1; min-width: 0; }
-  .clients-page .search input { width: 100%; }
-  .clients-page .toolbar__spacer { display: none; }
-  .clients-page .tab { margin-right: auto; }
 }
 
 .clients-page .card > .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
