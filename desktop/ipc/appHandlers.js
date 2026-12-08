@@ -16,8 +16,9 @@ function registerAppHandlers({ ipcMain, getMainWindow, frontend }) {
   const transport = import(pathToFileURL(path.join(frontend, 'api-transport.mjs')).href);
   const pending = new Map();
   const notifications = new Set();
+  const packagedApiUrl = app.isPackaged ? basedeskApiUrl : undefined;
   async function base() {
-    return (await config).apiBaseUrl(process.env.BASEDESK_API_URL ?? basedeskApiUrl);
+    return (await config).apiBaseUrl(packagedApiUrl ?? process.env.BASEDESK_API_URL);
   }
   ipcMain.on('backend:cancel', (event, id) => {
     if (isTrustedFrame(event, getMainWindow)) pending.get(id)?.abort();
@@ -70,9 +71,7 @@ function registerAppHandlers({ ipcMain, getMainWindow, frontend }) {
       apiBaseUrl: await base(),
       transport: 'http-json',
       canRememberSession: process.platform === 'win32' && await safeStorage.isAsyncEncryptionAvailable().catch(() => false),
-      useBackend: process.env.BASEDESK_USE_BACKEND === undefined
-        ? Boolean(basedeskApiUrl)
-        : process.env.BASEDESK_USE_BACKEND === '1',
+      useBackend: Boolean(packagedApiUrl) || process.env.BASEDESK_USE_BACKEND === '1',
     };
   });
 

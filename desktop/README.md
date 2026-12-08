@@ -11,10 +11,16 @@ npm.cmd start
 
 ## Сборка Windows x64
 
-Для демоверсии выполните `npm.cmd run build:win`. Для установки с готовым адресом API выполните из корня:
+Команда из корня собирает выпуск с университетским API по адресу `https://web02-mmcs.sfedu.ru/api`:
+
+```powershell
+npm.cmd run build:win
+```
+
+Для отдельной тестовой сборки можно указать другой адрес:
 
 ```powershell
 npm.cmd --prefix desktop run build:win -- --config.extraMetadata.basedeskApiUrl=https://server.example/api
 ```
 
-Установщик NSIS сохраняется в `desktop/dist`. После установки из сборки с адресом запуск из меню «Пуск» сразу включает серверный режим. API и PostgreSQL разворачиваются отдельно. Переменные `BASEDESK_USE_BACKEND` и `BASEDESK_API_URL` по-прежнему позволяют изменить режим для локальной проверки.
+Установщик NSIS сохраняется в `desktop/dist`. После установки BaseDesk открывается из меню «Пуск» и использует адрес из сборки. Переменные `BASEDESK_USE_BACKEND` и `BASEDESK_API_URL` задают режим и адрес при запуске из исходников через `npm.cmd start`.

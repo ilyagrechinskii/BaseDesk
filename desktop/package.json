@@ -17,6 +17,7 @@
   },
   "build": {
     "appId": "io.basedesk.desktop",
+    "extraMetadata": { "basedeskApiUrl": "https://web02-mmcs.sfedu.ru/api" },
     "files": ["main.js", "preload.js", "ipc/**", "package.json"],
     "extraResources": [{ "from": "../src/frontend", "to": "frontend" }],
     "win": { "target": "nsis" }
